@@ -30,6 +30,16 @@ pythonw toolbox.py
 
 İlk açılışta masaüstüne kısayol koyar.
 
+### Kurulum dosyası üretmek
+
+PyInstaller ve Inno Setup 6 kuruluysa:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File kurulum\paketle.ps1
+```
+
+`cikti` klasöründe, Python istemeyen ve yönetici izni sormayan `Toolbox-Kurulum-<sürüm>.exe` oluşur.
+
 ## Kullanım
 
 - Dosyayı çubuğa sürükle ya da doğrudan bir işlemin üstüne bırak.

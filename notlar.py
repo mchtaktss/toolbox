@@ -190,7 +190,9 @@ class Reminders(QObject):
         old = self.popups.pop(item["id"], None)
         if old:
             old.close()
-        popup = ReminderPopup(item, len(self.popups))
+        used = {p.slot for p in self.popups.values()}
+        slot = next(i for i in range(len(used) + 1) if i not in used)
+        popup = ReminderPopup(item, slot)
         popup.snoozed.connect(self._snooze)
         popup.finished.connect(lambda _r, i=item["id"]: self.popups.pop(i, None))
         self.popups[item["id"]] = popup
@@ -210,6 +212,7 @@ class ReminderPopup(pen.GlassDialog):
 
     def __init__(self, item, index):
         super().__init__(360, 150, "#FFB020")
+        self.slot = index
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         area = QGuiApplication.primaryScreen().availableGeometry()
         self.move(
@@ -372,13 +375,12 @@ class NotePanel(Panel):
             self._fill()
             self.save()
 
-    def closeEvent(self, event):
+    def reject(self):
+        # Kapat düğmesi, Esc ve pencere kapatma hep buraya gelir. Burada close()
+        # çağırmak kapanışı iptal eder; pencereyi üst sınıf gizler.
         self.saver.stop()
         self.save()
-        super().closeEvent(event)
-
-    def reject(self):
-        self.close()
+        super().reject()
 
 
 class ReminderPanel(Panel):
@@ -440,6 +442,3 @@ class ReminderPanel(Panel):
         item = self.list.currentItem()
         if item:
             self.store.remove(item.data(Qt.ItemDataRole.UserRole))
-
-    def reject(self):
-        self.close()

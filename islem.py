@@ -990,12 +990,14 @@ def startup_enabled() -> bool:
 
 def write_shortcut(link: Path, pythonw: str, script: str, icon: str) -> None:
     link.parent.mkdir(parents=True, exist_ok=True)
-    argument = '"' + script + '"'
+    # Kurulu sürümde script boştur, kısayol doğrudan Toolbox.exe'yi açar.
+    argument = '"' + script + '"' if script else ""
+    folder = Path(script or pythonw).parent
     script_text = f"""
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut({ps_quote(str(link))})
 $s.TargetPath = {ps_quote(pythonw)}
 $s.Arguments = {ps_quote(argument)}
-$s.WorkingDirectory = {ps_quote(str(Path(script).parent))}
+$s.WorkingDirectory = {ps_quote(str(folder))}
 $s.WindowStyle = 7
 $s.IconLocation = {ps_quote(icon)}
 $s.Description = 'Toolbox'

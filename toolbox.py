@@ -61,14 +61,20 @@ def log(message: str) -> None:
         pass
 
 
+KURULU = bool(getattr(sys, "frozen", False))
+SURUM = "1.0.0"
+
+
 def pythonw_path() -> str:
+    if KURULU:
+        return sys.executable
     exe = Path(sys.executable)
     quiet = exe.with_name("pythonw.exe")
     return str(quiet if quiet.exists() else exe)
 
 
 def script_path() -> str:
-    return str(Path(__file__).resolve())
+    return "" if KURULU else str(Path(__file__).resolve())
 
 
 def icon_path() -> str:
@@ -802,6 +808,52 @@ class Cubuk(QWidget):
         QApplication.quit()
 
 
+def close_running() -> int:
+    """Kurulum ve kaldırma öncesi çalışan kopyayı düzgünce kapatır."""
+    socket = QLocalSocket()
+    socket.connectToServer(SERVER)
+    if socket.waitForConnected(500):
+        socket.write(b"quit")
+        socket.waitForBytesWritten(500)
+        socket.waitForDisconnected(4000)
+    return 0
+
+
+def self_check(report: str) -> int:
+    """Paketin içinde eksik parça var mı diye temel işleri dener."""
+    import tempfile
+
+    from PIL import Image, ImageDraw
+
+    lines = []
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "deneme.png"
+        image = Image.new("RGB", (640, 120), "white")
+        ImageDraw.Draw(image).text((20, 20), "Toolbox 123", fill="black", font_size=48)
+        image.save(source)
+        pdf = Path(folder) / "deneme.pdf"
+        steps = [
+            ("pdf", lambda: islem.images_to_pdf([source])),
+            ("webp", lambda: islem.images_to([source], "WEBP")),
+            ("sayfa", lambda: islem.pdf_to_images([pdf], "PNG")),
+            ("word", lambda: islem.pdf_to_docx([pdf])),
+            ("excel", lambda: islem.pdf_to_xlsx([pdf])),
+            ("parola", lambda: araclar.pdf_protect([pdf], "a1")),
+            ("qr", lambda: islem.qr_png("toolbox", Path(folder) / "qr.png")),
+            ("ocr", lambda: araclar.images_text([source])["text"].index("123")),
+            ("durum", araclar.live_stats),
+            ("simge", lambda: Path(icon_path()).stat()),
+        ]
+        for name, step in steps:
+            try:
+                step()
+                lines.append(f"OK {name}")
+            except Exception as exc:
+                lines.append(f"HATA {name}: {exc!r}")
+    Path(report).write_text("\n".join(lines), encoding="utf-8")
+    return int(any(line.startswith("HATA") for line in lines))
+
+
 def claim_single():
     socket = QLocalSocket()
     socket.connectToServer(SERVER)
@@ -820,22 +872,33 @@ def main():
     sys.excepthook = lambda kind, exc, tb: log("".join(traceback.format_exception(kind, exc, tb)))
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Toolbox.App")
     app = QApplication(sys.argv)
+    if "--kapat" in sys.argv:
+        return close_running()
+    if "--denetle" in sys.argv:
+        return self_check(sys.argv[-1])
     app.setQuitOnLastWindowClosed(False)
     server = claim_single()
     if server is None:
         return 0
     try:
-        islem.ensure_icon(Path(icon_path()))
-        islem.ensure_desktop_shortcut(pythonw_path(), script_path(), icon_path())
+        if not KURULU:  # Kurulu sürümde kısayolu kurulum programı koyar.
+            islem.ensure_icon(Path(icon_path()))
+            islem.ensure_desktop_shortcut(pythonw_path(), script_path(), icon_path())
     except Exception:
         log(traceback.format_exc())
     bar = Cubuk()
 
     def wake():
         socket = server.nextPendingConnection()
+        order = b""
         if socket is not None:
+            socket.waitForReadyRead(300)
+            order = bytes(socket.readAll())
             socket.disconnectFromServer()
-        bar.show_now()
+        if order == b"quit":
+            bar.quit_app()
+        else:
+            bar.show_now()
 
     server.newConnection.connect(wake)
     bar.show()
