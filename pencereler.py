@@ -76,14 +76,20 @@ class GlassDialog(QDialog):
         # Arka plan pencere görünmeden alınır, yoksa cam kendini çeker.
         self.back.grab(self.geometry())
         self.glass = {}
-        self.theme.follow(self.back.light)
-        self.theme.t.jump(self.theme.t.to)
-        self.dark = self.theme.t.x < 0.5
-        self.setStyleSheet(style(self.dark, accent))
+        self.accent = accent
+        self.retheme()
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(MARGIN + 22, MARGIN + 18, MARGIN + 22, MARGIN + 18)
         self.box.setSpacing(12)
         self._grab = None
+
+    def retheme(self):
+        """Tema seçimini uygular; ayar değişince açık pencereler için de çağrılır."""
+        self.theme.follow(self.back.light)
+        self.theme.t.jump(self.theme.t.to)
+        self.dark = self.theme.t.x < 0.5
+        self.setStyleSheet(style(self.dark, self.accent))
+        self.update()
 
     def paintEvent(self, _event):
         p = QPainter(self)

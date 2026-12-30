@@ -62,7 +62,7 @@ def log(message: str) -> None:
 
 
 KURULU = bool(getattr(sys, "frozen", False))
-SURUM = "1.0.0"
+SURUM = "1.1.0"
 
 
 def pythonw_path() -> str:
@@ -100,7 +100,7 @@ class Cubuk(QWidget):
 
         self.log = log
         self.files: list[str] = []
-        self.state = {"sabit": False, "y": None, "buzlu": False, "gorunur": False, "say": {}}
+        self.state = {"sabit": False, "y": None, "buzlu": False, "gorunur": False, "tema": "oto", "renk": "yok", "say": {}}
         self._load()
         self.toast = pen.Toast()
         self.isler = Islemler(self)
@@ -171,6 +171,10 @@ class Cubuk(QWidget):
         except (OSError, ValueError):
             data = {}
         self.state.update({k: v for k, v in data.items() if k in self.state})
+        for key, options in (("tema", cam.TEMALAR), ("renk", cam.RENKLER)):
+            if self.state[key] not in options:
+                self.state[key] = next(iter(options))
+            cam.AYAR[key] = self.state[key]
         cam.AYAR["buzlu"] = self.state["buzlu"]
         cam.AYAR["gorunur"] = self.state["gorunur"] or bool(os.environ.get("CAM_GORUNUR"))
 
@@ -216,7 +220,32 @@ class Cubuk(QWidget):
             islem.set_startup(on, pythonw_path(), script_path(), icon_path())
             self.toast.say("Bilgisayarla birlikte açılacak." if on else "Açılışta başlamayacak.")
 
+        def look(key, options):
+            """Basıldıkça sıradaki seçeneğe geçer."""
+            def go():
+                order = list(options)
+                self.state[key] = order[(order.index(self.state[key]) + 1) % len(order)]
+                cam.AYAR[key] = self.state[key]
+                self._save()
+                names()
+                self.theme.follow(self.theme.light)
+                for window in QApplication.topLevelWidgets():
+                    if isinstance(window, pen.GlassDialog) and window.isVisible():
+                        window.retheme()
+                self._wake()
+                self.update()
+            return go
+
+        def names():
+            tema.ad = f"Tema: {cam.TEMALAR[self.state['tema']]}"
+            renk.ad = f"Renk: {cam.RENKLER[self.state['renk']][0]}"
+
+        tema = Eylem("a_tema", "", "\ue793", "Bastıkça Otomatik, Açık, Koyu arasında geçer.", look("tema", cam.TEMALAR), kal=True, acik=lambda: self.state["tema"] != "oto")
+        renk = Eylem("a_renk", "", "\ue771", "Bastıkça camın rengi değişir.", look("renk", cam.RENKLER), kal=True, acik=lambda: self.state["renk"] != "yok")
+        names()
         self.ayarlar.eylemler = [
+            tema,
+            renk,
             Eylem("a_sabit", "Hep açık", "\ue718", "Çubuk kenara gizlenmez.", flip("sabit"), kal=True, acik=lambda: self.state["sabit"]),
             Eylem("a_buzlu", "Buzlu cam", "\ue790", "Berrak yerine buğulu cam kullanır.", flip("buzlu", glass), kal=True, acik=lambda: self.state["buzlu"]),
             Eylem("a_gorun", "Çekimde görün", "\ue722", "Ekran görüntüsünde çıkar, ama cam arkasını canlı göstermez.", flip("gorunur", visible), kal=True, acik=lambda: self.state["gorunur"]),

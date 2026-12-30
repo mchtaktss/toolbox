@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File kurulum\paketle.ps1
 
 - Dosyayı çubuğa sürükle ya da doğrudan bir işlemin üstüne bırak.
 - Halkada ikinci sayfaya fare tekerleğiyle ya da ortaya tıklayarak geç.
-- Ayarlar için çubuğa sağ tıkla: hep açık, buzlu cam, açılışta başlat.
+- Ayarlar için çubuğa sağ tıkla: tema (otomatik, açık, koyu), cam rengi, buzlu cam, hep açık, açılışta başlat.
 - Çubuk, camın arkasını canlı gösterebilmek için ekran görüntülerinde çıkmaz. Ayarlardaki "Çekimde görün" bunu değiştirir.
 
 ## Bilmen gerekenler

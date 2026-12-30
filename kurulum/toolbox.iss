@@ -1,4 +1,4 @@
-﻿#define Surum "1.0.0"
+﻿#define Surum "1.1.0"
 
 [Setup]
 AppId={{6B0E8B1C-6F0B-4E0B-9C1B-54A5B2D0F7C1}

@@ -28,7 +28,16 @@ ICON_FONT = "Segoe Fluent Icons"
 TEXT_FONT = "Segoe UI Variable Text"
 
 # Ortak görünüm ayarları; toolbox.py açılışta doldurur.
-AYAR = {"buzlu": False, "gorunur": bool(os.environ.get("CAM_GORUNUR"))}
+TEMALAR = {"oto": "Otomatik", "acik": "Açık", "koyu": "Koyu"}
+RENKLER = {
+    "yok": ("Renksiz", ""),
+    "mavi": ("Mavi", "#2F7BFF"),
+    "mor": ("Mor", "#8A4DFF"),
+    "pembe": ("Pembe", "#FF4F9A"),
+    "turuncu": ("Turuncu", "#FF8A2B"),
+    "yesil": ("Yeşil", "#1FB877"),
+}
+AYAR = {"tema": "oto", "renk": "yok", "buzlu": False, "gorunur": bool(os.environ.get("CAM_GORUNUR"))}
 
 
 def exclude_from_capture(widget, exclude: bool) -> None:
@@ -201,6 +210,9 @@ class Theme:
 
     def follow(self, light: float) -> None:
         self.light = round(light, 2)
+        if AYAR["tema"] != "oto":
+            self.t.to = 1.0 if AYAR["tema"] == "acik" else 0.0
+            return
         # Arada kalan parlaklıkta gidip gelmesin diye iki ayrı eşik var.
         if self.t.to < 0.5 and light > 0.62:
             self.t.to = 1.0
@@ -216,6 +228,13 @@ class Theme:
         # Koyu cam açık zeminde, açık cam koyu zeminde kalınlaşır; yazı hep okunur.
         dark = QColor(12, 15, 26, round(92 + 150 * self.light))
         white = QColor(255, 255, 255, round(96 + 150 * (1 - self.light)))
+        hue = RENKLER[AYAR["renk"]][1]
+        if hue:
+            # Renk camı biraz kalınlaştırır, yoksa arkadaki görüntüde kaybolur.
+            for base, share in ((dark, 0.42), (white, 0.36)):
+                alpha = min(255, base.alpha() + 34)
+                base.setRgb(mix(base, QColor(hue), share).rgb())
+                base.setAlpha(alpha)
         return mix(dark, white, self.t.x)
 
 
@@ -295,7 +314,7 @@ def _glass_piece(path, box, back: Backdrop, theme: Theme, extra_tint: float):
 
 def _glass_fast(p: QPainter, shapes, back: Backdrop, theme: Theme, cache) -> None:
     """Hareket kareleri: pencere boyu hazır cam dokusu, her biçim ondan kesilir."""
-    key = (id(back), back.version, round(theme.t.x, 1), theme.light)
+    key = (id(back), back.version, round(theme.t.x, 1), theme.light, AYAR["renk"])
     if cache.get("doku", (None,))[0] != key:
         sheet = back.soft.copy()
         sp = QPainter(sheet)
@@ -324,7 +343,7 @@ def draw_glass(p: QPainter, shapes, back: Backdrop, theme: Theme, extra_tint=0.0
     for slot, (key, path, box) in enumerate(shapes):
         if path.isEmpty():
             continue
-        key = (key, id(back), back.version, round(theme.t.x, 3), theme.light)
+        key = (key, id(back), back.version, round(theme.t.x, 3), theme.light, AYAR["renk"])
         if cache.get(slot, (None,))[0] != key:
             cache[slot] = (key, *_glass_piece(path, box, back, theme, extra_tint))
         p.drawImage(cache[slot][1], cache[slot][2])
