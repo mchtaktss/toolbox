@@ -19,7 +19,13 @@ Windows için sağ kenardan açılan sıvı cam araç çubuğu. Fareyi ekranın 
 
 ## Kurulum
 
-Windows 10/11 ve Python 3.11 gerekir.
+**[Toolbox'ı indir](https://github.com/mchtaktss/toolbox/releases/latest)** (Windows 10/11, 64 bit)
+
+`Toolbox-Kurulum` dosyasını indir, çift tıkla, kur. Python ya da yönetici izni istemez. Windows uyarı gösterirse **Ek bilgi > Yine de çalıştır** de.
+
+### Kaynak koddan çalıştırmak
+
+Python 3.11 gerekir.
 
 ```powershell
 git clone https://github.com/mchtaktss/toolbox.git
