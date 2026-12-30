@@ -1,0 +1,45 @@
+# Toolbox
+
+Windows için sağ kenardan açılan sıvı cam araç çubuğu. Fareyi ekranın sağ kenarına götürünce gelir, uzaklaşınca gizlenir. Bir simgenin üstüne gelince işlemler yuvarlak bir halka olarak açılır.
+
+![Toolbox](gorseller/tanitim.png)
+
+## Neler yapar
+
+- **Görsel:** JPG, PNG, WEBP, BMP ve PDF dönüştürme, küçültme, boyutlandırma, görseldeki yazıyı okuma
+- **PDF ve Ofis:** birleştirme, bölme, küçültme, parola koyma ve kaldırma; Word, Excel, CSV ve metin dönüşümleri
+- **Dosya:** toplu adlandırma, ZIP, MD5/SHA256, çöpe gönderme
+- **Pano:** harf düzeltme, düz metin, JSON, QR kod, çeviri
+- **Ekran:** alan yakalama, ekrandaki yazıyı kopyalama, ekrana görsel iğneleme, renk seçme
+- **Müzik:** çal/durdur, önceki/sonraki, ses, çalan parçanın adı
+- **Pencere:** hep üstte tutma, saydamlaştırma, yana yaslama
+- **Notlar:** kendiliğinden kaydedilen cam not paneli, zamanlayıcı ve hatırlatıcı ("yarın 09:30 toplantı")
+- **Arama:** işlem, uygulama ve hesap (`1250*1,2`)
+- **Hızlı:** sık ve yakın zamanda kullandıkların kendiliğinden öne gelir
+
+## Kurulum
+
+Windows 10/11 ve Python 3.11 gerekir.
+
+```powershell
+git clone https://github.com/mchtaktss/toolbox.git
+cd toolbox
+python -m pip install -r requirements.txt
+pythonw toolbox.py
+```
+
+İlk açılışta masaüstüne kısayol koyar.
+
+## Kullanım
+
+- Dosyayı çubuğa sürükle ya da doğrudan bir işlemin üstüne bırak.
+- Halkada ikinci sayfaya fare tekerleğiyle ya da ortaya tıklayarak geç.
+- Ayarlar için çubuğa sağ tıkla: hep açık, buzlu cam, açılışta başlat.
+- Çubuk, camın arkasını canlı gösterebilmek için ekran görüntülerinde çıkmaz. Ayarlardaki "Çekimde görün" bunu değiştirir.
+
+## Bilmen gerekenler
+
+- Word → PDF ve Excel → PDF için Microsoft Office kurulu olmalı.
+- Yazı okuma, Windows'un kendi metin tanımasını kullanır; ilgili dil Windows'ta yüklü olmalı.
+- Hatırlatıcılar Toolbox açıkken çalışır; kapalıyken kaçanlar açılışta gösterilir.
+- Notlar, hatırlatıcılar ve ayarlar bilgisayarında, `%APPDATA%\Toolbox` klasöründe durur. "Çevir" ve "Google'da ara" metni tarayıcıda Google'a gönderir.
