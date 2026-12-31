@@ -55,12 +55,26 @@ powershell -ExecutionPolicy Bypass -File kurulum\paketle.ps1
 - Ayarlar için çubuğa sağ tıkla: tema (otomatik, açık, koyu), cam rengi, buzlu cam, hep açık, açılışta başlat.
 - Çubuk, camın arkasını canlı gösterebilmek için ekran görüntülerinde çıkmaz. Ayarlardaki "Çekimde görün" bunu değiştirir.
 
+## Argus
+
+Uygulamalar bölümündeki **Argus** düğmesi, ücretsiz ve açık kaynak görev yöneticisi [Argus](https://github.com/Ray-lea/Argus)'u açar. Windows'un görev yöneticisinde olmayan şunları gösterir:
+
+- İşlemci sıcaklığı ve disk sağlığı
+- Hangi programın hangi portu ya da dosyayı kullandığı
+- Son 30 günün kaynak kullanımı ve geçmişteki bir anda bilgisayarı neyin yorduğu
+
+Argus ayrı bir programdır ve Toolbox'ın içinde gelmez. Kurulu değilse Toolbox önce sorar, onaylarsan winget ile resmi paketini kurdurur.
+
 ## Bilmen gerekenler
 
 - Word → PDF ve Excel → PDF için Microsoft Office kurulu olmalı.
 - Yazı okuma, Windows'un kendi metin tanımasını kullanır; ilgili dil Windows'ta yüklü olmalı.
 - Hatırlatıcılar Toolbox açıkken çalışır; kapalıyken kaçanlar açılışta gösterilir.
 - Notlar, hatırlatıcılar ve ayarlar bilgisayarında, `%APPDATA%\Toolbox` klasöründe durur. "Çevir" ve "Google'da ara" metni tarayıcıda Google'a gönderir.
+
+## Sürüm notları
+
+Her sürümde nelerin değiştiği: [SURUM-NOTLARI.md](SURUM-NOTLARI.md)
 
 ## Lisans
 
