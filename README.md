@@ -11,6 +11,7 @@ Windows için sağ kenardan açılan sıvı cam araç çubuğu. Fareyi ekranın 
 - **Dosya:** toplu adlandırma, ZIP, MD5/SHA256, çöpe gönderme
 - **Pano:** harf düzeltme, düz metin, JSON, QR kod, çeviri
 - **Ekran:** alan yakalama, ekrandaki yazıyı kopyalama, ekrana görsel iğneleme, renk seçme
+- **Ekran kaydı:** tek tuşla (Ctrl+Alt+R) tam ekran ya da seçilen alan; bilgisayar sesi ve mikrofonla MP4
 - **Müzik:** çal/durdur, önceki/sonraki, ses, çalan parçanın adı
 - **Pencere:** hep üstte tutma, saydamlaştırma, yana yaslama
 - **Notlar:** kendiliğinden kaydedilen cam not paneli, zamanlayıcı ve hatırlatıcı ("yarın 09:30 toplantı")
@@ -52,8 +53,26 @@ powershell -ExecutionPolicy Bypass -File kurulum\paketle.ps1
 
 - Dosyayı çubuğa sürükle ya da doğrudan bir işlemin üstüne bırak.
 - Halkada ikinci sayfaya fare tekerleğiyle ya da ortaya tıklayarak geç.
-- Ayarlar için çubuğa sağ tıkla: tema (otomatik, açık, koyu), cam rengi, buzlu cam, hep açık, açılışta başlat.
+- Ayarlar için çubuğa sağ tıkla: dil, tema (otomatik, açık, koyu), cam rengi, buzlu cam, hep açık, açılışta başlat.
 - Çubuk, camın arkasını canlı gösterebilmek için ekran görüntülerinde çıkmaz. Ayarlardaki "Çekimde görün" bunu değiştirir.
+
+## Ada
+
+Ada, Toolbox'ın isteğe bağlı parçasıdır; kurulumda sorulur, sonradan çubuğa sağ tıklayıp **Ada** ile açılıp kapatılır.
+
+- **Çentik:** fareyi ekranın üst ortasına götür. Saat, hava, müzik, ses, parlaklık, takvim, odak sayacı ve dosya rafı açılır; sayfalar fare tekerleğiyle değişir.
+- **Alt çubuk:** açık ve sabitlenmiş uygulamalar. Sağ tıkla sabitle, sırala ya da kapat.
+- **Başlat çubuğu:** Windows'unki sen istemedikçe değişmez. **Başlat çubuğu** düğmesi ikisi arasında geçer, yine basınca eskisi döner. Ada ya da Toolbox kapanınca da geri gelir.
+- **Kartlar:** masaüstünde saat, hava, sistem ve odak. Sürükleyerek yerleştir.
+- **Telefon:** QR kodu telefonla okut, dosya ve metin gönder ya da al. İkisi de aynı ağda olmalı; Windows ilk seferde ağ izni sorabilir.
+
+## Diller
+
+Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve Rusça. Toolbox bilgisayarın diliyle açılır; o dil listede yoksa İngilizce olur. Kurulumda başka bir dil seçebilir, sonradan çubuğa sağ tıklayıp **Dil** ile değiştirebilirsin.
+
+Hatırlatıcı cümleleri ("yarın 09:30 toplantı", "tomorrow 9:30 am meeting") ve hesap makinesinin virgül/nokta düzeni de seçilen dile uyar.
+
+Yeni dil eklemek için `diller` klasöründeki bir dosyayı kopyalayıp çevirmek yeterli.
 
 ## Argus
 
@@ -70,7 +89,7 @@ Argus ayrı bir programdır ve Toolbox'ın içinde gelmez. Kurulu değilse Toolb
 - Word → PDF ve Excel → PDF için Microsoft Office kurulu olmalı.
 - Yazı okuma, Windows'un kendi metin tanımasını kullanır; ilgili dil Windows'ta yüklü olmalı.
 - Hatırlatıcılar Toolbox açıkken çalışır; kapalıyken kaçanlar açılışta gösterilir.
-- Notlar, hatırlatıcılar ve ayarlar bilgisayarında, `%APPDATA%\Toolbox` klasöründe durur. "Çevir" ve "Google'da ara" metni tarayıcıda Google'a gönderir.
+- Notlar, hatırlatıcılar ve ayarlar bilgisayarında, `%APPDATA%\Toolbox` klasöründe durur. "Çevir" ve "Google'da ara" metni tarayıcıda Google'a gönderir. Ada'da şehir seçersen hava bilgisi open-meteo.com'dan alınır.
 
 ## Sürüm notları
 

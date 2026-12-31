@@ -4,9 +4,11 @@ param([string]$Imzala = '', [string]$Python = "$env:LOCALAPPDATA\Programs\Python
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $disla = 'numpy','pandas','matplotlib','scipy','tkinter','IPython','pytest','torch','onnxruntime','pymupdf4llm','pymupdf.layout','PySide6.QtWebEngineCore','PySide6.QtQml','PySide6.QtQuick','PySide6.QtPdf'
-$arg = @('-m','PyInstaller','--noconfirm','--clean','--windowed','--noupx','--log-level','WARN','--name','Toolbox','--icon','toolbox.ico','--version-file','kurulum\surum.txt','--specpath','build','--add-data',"$PWD\toolbox.ico;.")
+$arg = @('-m','PyInstaller','--noconfirm','--clean','--windowed','--noupx','--log-level','WARN','--name','Toolbox','--icon','toolbox.ico','--version-file','kurulum\surum.txt','--specpath','build','--add-data',"$PWD\toolbox.ico;.",'--add-data',"$PWD\diller;diller")
 $arg[($arg.IndexOf('--icon') + 1)] = "$PWD\toolbox.ico"
 $arg[($arg.IndexOf('--version-file') + 1)] = "$PWD\kurulum\surum.txt"
+# Medya denetimi ve ses alma, calisirken yuklenen parcalardir.
+$arg += '--collect-all','winrt','--collect-all','pyaudiowpatch'
 foreach ($d in $disla) { $arg += '--exclude-module', $d }
 $ErrorActionPreference = 'Continue'
 & $Python @arg toolbox.py

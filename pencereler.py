@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 import cam
+from dil import tr
 
 MARGIN = 22
 
@@ -128,7 +129,7 @@ class GlassDialog(QDialog):
         row = QHBoxLayout()
         row.addStretch(1)
         for text, action, main in items:
-            button = QPushButton(text)
+            button = QPushButton(text.replace("\u00ad", ""))
             button.setProperty("ana", bool(main))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setAutoDefault(False)
@@ -146,7 +147,7 @@ def ask_text(title, sub="", text="", placeholder="", secret=False):
     if secret:
         edit.setEchoMode(QLineEdit.EchoMode.Password)
     d.box.addWidget(edit)
-    d.buttons(("Vazgeç", d.reject, False), ("Tamam", d.accept, True))
+    d.buttons((tr("Vazgeç"), d.reject, False), (tr("Tamam"), d.accept, True))
     edit.setFocus()
     if text:
         dot = text.rfind(".")
@@ -162,7 +163,7 @@ def ask_int(title, value, low, high, suffix="", sub=""):
     spin.setValue(value)
     spin.setSuffix(suffix)
     d.box.addWidget(spin)
-    d.buttons(("Vazgeç", d.reject, False), ("Tamam", d.accept, True))
+    d.buttons((tr("Vazgeç"), d.reject, False), (tr("Tamam"), d.accept, True))
     spin.setFocus()
     spin.selectAll()
     return spin.value() if d.exec() == QDialog.DialogCode.Accepted else None
@@ -173,7 +174,7 @@ def ask_long(title, sub=""):
     d.heading(title, sub)
     edit = QPlainTextEdit()
     d.box.addWidget(edit, 1)
-    d.buttons(("Vazgeç", d.reject, False), ("Kaydet", d.accept, True))
+    d.buttons((tr("Vazgeç"), d.reject, False), (tr("Kaydet"), d.accept, True))
     edit.setFocus()
     return edit.toPlainText() if d.exec() == QDialog.DialogCode.Accepted else None
 
@@ -190,14 +191,32 @@ def choose(title, sub, *options):
         d.accept()
 
     d.buttons(
-        ("Vazgeç", d.reject, False),
+        (tr("Vazgeç"), d.reject, False),
         *((text, (lambda t=text: pick(t)), i == len(options) - 1) for i, text in enumerate(options)),
     )
     d.exec()
     return picked[0] if picked else None
 
 
-def confirm(title, sub, yes="Evet") -> bool:
+def pick(title, sub, options, current=0):
+    """Listeden seçtirir; seçilenin sırasını, vazgeçilirse None döndürür."""
+    d = GlassDialog(380, min(640, 160 + 50 * len(options)))
+    d.heading(title, sub)
+    box = QListWidget()
+    box.setStyleSheet(
+        "QListWidget::item { padding: 9px 12px; border-radius: 10px; }"
+        f"QListWidget::item:selected {{ background: {d.accent}; color: white; }}"
+    )
+    box.addItems(options)
+    box.setCurrentRow(current)
+    box.itemDoubleClicked.connect(lambda _item: d.accept())
+    d.box.addWidget(box, 1)
+    d.buttons((tr("Vazgeç"), d.reject, False), (tr("Tamam"), d.accept, True))
+    box.setFocus()
+    return box.currentRow() if d.exec() == QDialog.DialogCode.Accepted else None
+
+
+def confirm(title, sub, yes=tr("Evet")) -> bool:
     return choose(title, sub, yes) == yes
 
 
@@ -213,7 +232,7 @@ def show_text(title, text):
         QApplication.clipboard().setText(text)
         d.accept()
 
-    d.buttons(("Kopyala", copy, False), ("Kapat", d.accept, True))
+    d.buttons((tr("Kopyala"), copy, False), (tr("Kapat"), d.accept, True))
     d.exec()
 
 
@@ -258,7 +277,7 @@ class Spotlight(GlassDialog):
         lens.setStyleSheet(f"font-family: '{cam.ICON_FONT}'; font-size: 20px;")
         self.edit = QLineEdit()
         self.edit.setObjectName("ara")
-        self.edit.setPlaceholderText("Ara: işlem, uygulama ya da 1250*1,2")
+        self.edit.setPlaceholderText(tr("Ara: işlem, uygulama ya da 1250*1,2"))
         self.edit.textChanged.connect(self.fill)
         self.edit.returnPressed.connect(self.go)
         self.edit.installEventFilter(self)
@@ -407,6 +426,7 @@ class RegionPicker(QWidget):
     """Donmuş ekran üzerinde alan (mode='alan') ya da renk (mode='renk') seçtirir."""
 
     region = Signal(QPixmap)
+    yer = Signal(QRect)  # Seçilen alanın ekran içindeki yeri.
     color = Signal(QColor)
     gone = Signal()
 
@@ -420,6 +440,7 @@ class RegionPicker(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        self.screen_ = screen
         self.setGeometry(screen.geometry())
         self.shot = screen.grabWindow(0)
         self.image = self.shot.toImage()
@@ -455,7 +476,7 @@ class RegionPicker(QWidget):
                 p.drawRoundedRect(QRectF(r), 3, 3)
                 self._pill(p, f"{int(src.width())} × {int(src.height())}", r.center().x(), r.bottom() + 22)
         if self.start is None:
-            self._pill(p, self.hint + "    Esc: vazgeç", self.width() / 2, 60)
+            self._pill(p, self.hint + tr("    Esc: vazgeç"), self.width() / 2, 60)
 
     def _pill(self, p, text, x, y):
         p.setFont(cam.text_font(13.5, QFont.Weight.Medium))
@@ -517,6 +538,7 @@ class RegionPicker(QWidget):
         )
         self.close()
         self.region.emit(crop)
+        self.yer.emit(r)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
@@ -539,7 +561,7 @@ class PinnedImage(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
-        self.setToolTip("Sürükle: taşı   Tekerlek: boyut   Çift tık: kapat")
+        self.setToolTip(tr("Sürükle: taşı   Tekerlek: boyut   Çift tık: kapat"))
         self.pixmap, self.scale, self._grab = pixmap, 1.0, None
         area = active_area()
         self.scale = min(1.0, area.width() * 0.6 / pixmap.width(), area.height() * 0.6 / pixmap.height())

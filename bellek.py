@@ -13,7 +13,9 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QProgressBar, QStyledItemDelegate
 
 import cam
+import dil
 import pencereler as pen
+from dil import tr
 
 MB = 1024 * 1024
 RENK = "#2FD08A"
@@ -50,7 +52,7 @@ version.VerQueryValueW.argtypes = [
 
 def boyut(value: float) -> str:
     text = f"{value / MB / 1024:.1f} GB" if value >= 1000 * MB else f"{value / MB:.0f} MB"
-    return text.replace(".", ",")
+    return dil.sayi(text)
 
 
 def _pid(hwnd) -> int:
@@ -225,7 +227,7 @@ class BellekPenceresi(pen.GlassDialog):
     def __init__(self):
         super().__init__(480, 430, accent=RENK)
         self.job = None
-        self.heading("RAM boşalt")
+        self.heading(tr("RAM boşalt"))
         self.durum = QLabel()
         self.box.addWidget(self.durum)
         self.cubuk = QProgressBar()
@@ -237,7 +239,7 @@ class BellekPenceresi(pen.GlassDialog):
             f"QProgressBar::chunk {{ background: {RENK}; border-radius: 5px; }}"
         )
         self.box.addWidget(self.cubuk)
-        self.bilgi = QLabel("En çok RAM kullanan açık programlar. Kapatmak istediğini işaretle.")
+        self.bilgi = QLabel(tr("En çok RAM kullanan açık programlar. Kapatmak istediğini işaretle."))
         self.bilgi.setObjectName("alt")
         self.bilgi.setWordWrap(True)
         self.box.addWidget(self.bilgi)
@@ -246,7 +248,7 @@ class BellekPenceresi(pen.GlassDialog):
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.liste.itemClicked.connect(self._isaretle)
         self.box.addWidget(self.liste, 1)
-        self.buttons(("Kapat", self.reject, False), ("Seçilenleri kapat", self.sec_kapat, False), ("RAM'i boşalt", self.temizle, True))
+        self.buttons((tr("Kapat"), self.reject, False), (tr("Seçilenleri kapat"), self.sec_kapat, False), (tr("RAM'i boşalt"), self.temizle, True))
         self.saat = QTimer(self, interval=1500, timeout=self.olc)
         self.saat.start()
         self.olc()
@@ -255,7 +257,7 @@ class BellekPenceresi(pen.GlassDialog):
     def olc(self):
         ram = psutil.virtual_memory()
         self.cubuk.setValue(round(ram.percent))
-        self.durum.setText(f"%{ram.percent:.0f} dolu   ·   {boyut(ram.available)} boş   ·   toplam {boyut(ram.total)}")
+        self.durum.setText(tr("%{0} dolu   ·   {1} boş   ·   toplam {2}", f'{ram.percent:.0f}', boyut(ram.available), boyut(ram.total)))
 
     def _isaretle(self, item):
         on = item.checkState() == Qt.CheckState.Checked
@@ -291,12 +293,12 @@ class BellekPenceresi(pen.GlassDialog):
     def _fark(result) -> str:
         gain = result["sonra"] - result["once"]
         if gain < 50 * MB:
-            return "Boşaltılacak kayda değer bir şey yoktu."
-        return f"{boyut(gain)} boşaldı. Boş RAM {boyut(result['once'])} → {boyut(result['sonra'])}."
+            return tr("Boşaltılacak kayda değer bir şey yoktu.")
+        return tr("{0} boşaldı. Boş RAM {1} → {2}.", boyut(gain), boyut(result['once']), boyut(result['sonra']))
 
     def temizle(self):
         if self.job is None:
-            self.bilgi.setText("Boşaltılıyor…")
+            self.bilgi.setText(tr("Boşaltılıyor…"))
             self._calis(bosalt, lambda r: (self.bilgi.setText(self._fark(r)), self.yenile()))
 
     def sec_kapat(self):
@@ -305,20 +307,20 @@ class BellekPenceresi(pen.GlassDialog):
         if self.job is not None:
             return
         if not apps:
-            self.bilgi.setText("Önce listeden kapatmak istediğin programı işaretle.")
+            self.bilgi.setText(tr("Önce listeden kapatmak istediğin programı işaretle."))
             return
         names = ", ".join(a["ad"] for a in apps)
-        if not pen.confirm("Programlar kapatılsın mı?", f"{names}\nKaydetmediğin iş varsa önce kaydet.", "Kapat"):
+        if not pen.confirm(tr("Programlar kapatılsın mı?"), tr("{0}\nKaydetmediğin iş varsa önce kaydet.", names), tr("Kapat")):
             return
 
         def bitti(result):
             text = self._fark(result)
             if result["kalan"]:
-                text = f"{', '.join(result['kalan'])} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir."
+                text = tr("{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.", ', '.join(result['kalan']))
             self.bilgi.setText(text)
             self.yenile()
 
-        self.bilgi.setText("Kapatılıyor…")
+        self.bilgi.setText(tr("Kapatılıyor…"))
         self._calis(lambda: kapat([a["yol"] for a in apps]), bitti)
 
     def done(self, code):

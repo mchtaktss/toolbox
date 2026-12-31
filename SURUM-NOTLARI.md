@@ -1,5 +1,33 @@
 # Sürüm notları
 
+## 1.4.0 (31.12.2026)
+
+**Ekran kaydı**
+- Tek tuşla başlar ve biter (Ctrl+Alt+R): tam ekran ya da çizdiğin alan
+- Bilgisayar sesi, istersen mikrofon ve fare imleciyle MP4 olarak `Videolar\Toolbox` klasörüne
+
+**Ada (isteğe bağlı)**
+- Ekranın üstünde Toolbox'la aynı sıvı camdan bir çentik: saat, hava, müzik, ses, parlaklık, Wi-Fi, Bluetooth, takvim, odak sayacı ve dosya rafı
+- Altta uygulama çubuğu: açık ve sabitlenmiş programlar
+- Masaüstü kartları: saat, hava, sistem, odak
+- QR kodla telefon ve bilgisayar arasında dosya ve metin aktarma; yalnız yerel ağda, internete çıkmadan
+- Mevsim süsleri: kar, sonbahar, çiçek, sarmaşık
+- Tam ekran oyun ve filmde kendiliğinden çekilir
+
+**Seçim senin**
+- Kurulum sorar: yalnız Toolbox, Ada ile birlikte ya da başlat çubuğunun yerine de Ada
+- Windows'un başlat çubuğu sen istemedikçe değişmez; tek tıkla geri gelir
+- Ada, Toolbox ayarlarından tek düğmeyle açılıp kapanır
+
+Cam artık ekranın yalnız gereken parçasını aldığı için Toolbox da daha az işlemci kullanır.
+
+## 1.3.0 (31.12.2026)
+
+- **Altı dil:** Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, Rusça
+- Bilgisayarın diliyle açılır; o dil yoksa İngilizce olur
+- Kurulumda dil seçilebilir, sonradan çubuğa sağ tıklayıp **Dil** ile değiştirilebilir
+- Hatırlatıcı cümleleri ve hesap makinesi seçilen dile uyar
+
 ## 1.2.0 (31.12.2026)
 
 **Yenilikler**

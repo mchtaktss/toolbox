@@ -19,7 +19,9 @@ from pathlib import Path
 import psutil
 import pymupdf
 
+import dil
 import islem
+from dil import tr
 from islem import beside, ok, open_image, run_ps, unique
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -82,8 +84,8 @@ def images_text(paths):
     parts = [read_text_from_image(path) for path in paths]
     text = "\n\n".join(part for part in parts if part)
     if not text:
-        raise RuntimeError("Görselde okunabilir yazı bulunamadı.")
-    return ok(text=text, title="Görseldeki yazı")
+        raise RuntimeError(tr("Görselde okunabilir yazı bulunamadı."))
+    return ok(text=text, title=tr("Görseldeki yazı"))
 
 
 SONG = r"""
@@ -152,8 +154,8 @@ def pdf_protect(paths, password: str):
     for raw in paths:
         with pymupdf.open(raw) as document:
             if document.needs_pass:
-                raise RuntimeError(f"{Path(raw).name} zaten parolalı.")
-            dest = beside(raw, ".pdf", "parolali")
+                raise RuntimeError(tr("{0} zaten parolalı.", Path(raw).name))
+            dest = beside(raw, ".pdf", tr("parolali"))
             document.save(
                 str(dest), encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=password, owner_pw=password
             )
@@ -166,8 +168,8 @@ def pdf_unlock(paths, password: str):
     for raw in paths:
         with pymupdf.open(raw) as document:
             if document.needs_pass and not document.authenticate(password):
-                raise RuntimeError(f"{Path(raw).name}: parola yanlış.")
-            dest = beside(raw, ".pdf", "parolasiz")
+                raise RuntimeError(tr("{0}: parola yanlış.", Path(raw).name))
+            dest = beside(raw, ".pdf", tr("parolasiz"))
             document.save(str(dest), encryption=pymupdf.PDF_ENCRYPT_NONE)
         outs.append(dest)
     return ok(outs)
@@ -177,14 +179,14 @@ def pdf_shrink(paths):
     outs, notes = [], []
     for raw in paths:
         before = Path(raw).stat().st_size
-        dest = beside(raw, ".pdf", "kucuk")
+        dest = beside(raw, ".pdf", tr("kucuk"))
         with pymupdf.open(raw) as document:
             document.rewrite_images(dpi_threshold=160, dpi_target=130, quality=72)
             document.save(str(dest), garbage=4, deflate=True, clean=True)
         after = dest.stat().st_size
         if after >= before:
             dest.unlink()
-            notes.append(f"{Path(raw).name} zaten küçük.")
+            notes.append(tr("{0} zaten küçük.", Path(raw).name))
             continue
         notes.append(f"{islem.fmt_size(before)} → {islem.fmt_size(after)}")
         outs.append(dest)
@@ -197,7 +199,7 @@ def pdf_rotate(paths):
         with pymupdf.open(raw) as document:
             for page in document:
                 page.set_rotation((page.rotation + 90) % 360)
-            dest = beside(raw, ".pdf", "dondurulmus")
+            dest = beside(raw, ".pdf", tr("dondurulmus"))
             document.save(str(dest))
         outs.append(dest)
     return ok(outs)
@@ -206,13 +208,13 @@ def pdf_rotate(paths):
 def bulk_rename(paths, pattern: str):
     pattern = pattern.strip()
     if not pattern:
-        raise RuntimeError("Ad boş olamaz.")
+        raise RuntimeError(tr("Ad boş olamaz."))
     if "#" not in pattern:
         pattern += " #"
     digits = max(2, len(str(len(paths))))
     # Bir dosya bozuksa hiçbirine dokunmamak için adlar önce denetlenir.
     if any(char in pattern for char in '<>:"/\\|?*'):
-        raise RuntimeError("Adında kullanılamayan karakter var.")
+        raise RuntimeError(tr("Adında kullanılamayan karakter var."))
     outs = []
     for number, raw in enumerate(paths, 1):
         src = Path(raw)
@@ -244,11 +246,13 @@ OPS = {
 
 
 def calculate(text: str) -> str | None:
-    """1.250,50 * 20% gibi Türkçe yazımı da anlar; hesap değilse None döner."""
+    """1.250,50 * 20% gibi yazımı da anlar (İngilizcede 1,250.50); hesap değilse None döner."""
     source = text.strip().rstrip("=").replace("x", "*").replace("×", "*").replace("÷", "/")
     if not any(ch.isdigit() for ch in source) or not any(op in source for op in "+-*/%^"):
         return None
-    if "," in source:
+    if dil.KOD == "en":
+        source = source.replace(",", "")
+    elif "," in source:
         source = source.replace(".", "").replace(",", ".")
     else:
         # 1.250 gibi binlik ayraçlar nokta sayılmaz.
@@ -279,6 +283,8 @@ def calculate(text: str) -> str | None:
     except (ValueError, SyntaxError, ZeroDivisionError, OverflowError, RecursionError, MemoryError):
         return None
     shown = f"{value:,.6f}".rstrip("0").rstrip(".")
+    if dil.KOD == "en":
+        return shown
     return shown.replace(",", "\0").replace(".", ",").replace("\0", ".")
 
 
@@ -286,7 +292,7 @@ def pretty_json(text: str) -> str:
     try:
         return json.dumps(json.loads(text), ensure_ascii=False, indent=2)
     except ValueError as exc:
-        raise RuntimeError("Panodaki metin geçerli JSON değil.") from exc
+        raise RuntimeError(tr("Panodaki metin geçerli JSON değil.")) from exc
 
 
 # --- Öndeki pencere -------------------------------------------------------
@@ -298,7 +304,7 @@ def front_window() -> int:
     if hwnd:
         user32.GetClassNameW(hwnd, name, 64)
     if not hwnd or name.value in {"Progman", "WorkerW", "Shell_TrayWnd"}:
-        raise RuntimeError("Önce bir pencereye tıkla, sonra dene.")
+        raise RuntimeError(tr("Önce bir pencereye tıkla, sonra dene."))
     return hwnd
 
 
@@ -306,7 +312,7 @@ def toggle_topmost() -> bool:
     hwnd = front_window()
     on = not (user32.GetWindowLongPtrW(hwnd, -20) & 0x8)
     if not user32.SetWindowPos(hwnd, -1 if on else -2, 0, 0, 0, 0, 0x13):
-        raise RuntimeError("Bu pencere yönetici yetkisiyle çalışıyor, değiştirilemedi.")
+        raise RuntimeError(tr("Bu pencere yönetici yetkisiyle çalışıyor, değiştirilemedi."))
     return on
 
 
@@ -319,7 +325,7 @@ def toggle_ghost() -> bool:
     ghost = alpha.value > 250
     user32.SetWindowLongPtrW(hwnd, -20, style | 0x80000)
     if not user32.SetLayeredWindowAttributes(hwnd, 0, 200 if ghost else 255, 2):
-        raise RuntimeError("Bu pencere saydamlaştırılamadı.")
+        raise RuntimeError(tr("Bu pencere saydamlaştırılamadı."))
     return ghost
 
 
@@ -359,30 +365,35 @@ def toggle_dark() -> str:
             winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, 0 if light else 1)
     result = ctypes.c_size_t()
     user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 300, ctypes.byref(result))
-    return "Koyu görünüm açık." if light else "Açık görünüm açık."
+    return tr("Koyu görünüm açık.") if light else tr("Açık görünüm açık.")
 
 
 def brightness(delta: int):
+    return brightness_set(f"([int]$b+({delta}))")
+
+
+def brightness_set(value):
+    """value: yüzde ya da $b (şimdiki parlaklık) kullanan PowerShell ifadesi."""
     try:
         run_ps(
             "$ErrorActionPreference='Stop'\n"
             "$b=(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness\n"
-            f"$n=[Math]::Max(5,[Math]::Min(100,[int]$b+({delta})))\n"
+            f"$n=[Math]::Max(5,[Math]::Min(100,{value}))\n"
             "$m=Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods\n"
             "$null=Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness "
             "-Arguments @{Timeout=[uint32]0;Brightness=[byte]$n}",
             timeout=15,
         )
     except RuntimeError as exc:
-        raise RuntimeError("Bu ekranın parlaklığı Windows'tan ayarlanamıyor.") from exc
+        raise RuntimeError(tr("Bu ekranın parlaklığı Windows'tan ayarlanamıyor.")) from exc
     return ok()
 
 
 def live_stats() -> str:
-    text = f"İşlemci %{psutil.cpu_percent():.0f}  ·  Bellek %{psutil.virtual_memory().percent:.0f}"
+    text = tr("İşlemci %{0}  ·  Bellek %{1}", f'{psutil.cpu_percent():.0f}', f'{psutil.virtual_memory().percent:.0f}')
     battery = psutil.sensors_battery()
     if battery:
-        text += f"\nPil %{battery.percent:.0f}" + (" (şarjda)" if battery.power_plugged else "")
+        text += tr("\nPil %{0}", f'{battery.percent:.0f}') + (tr(" (şarjda)") if battery.power_plugged else "")
     return text
 
 

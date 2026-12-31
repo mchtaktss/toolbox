@@ -21,6 +21,9 @@ from docx import Document
 from openpyxl import Workbook, load_workbook
 from send2trash import send2trash
 
+import dil
+from dil import tr
+
 NOWINDOW = 0x08000000
 Image.MAX_IMAGE_PIXELS = 250_000_000
 
@@ -28,15 +31,16 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".jfif", ".webp", ".bmp", ".gif", ".tif", 
 WORD_EXT = {".doc", ".docx"}
 EXCEL_EXT = {".xls", ".xlsx"}
 
+TUM = tr("Tüm dosyalar") + " (*.*)"
 FILTERS = {
-    "image": "Görseller (*.png *.jpg *.jpeg *.jfif *.webp *.bmp *.gif *.tif *.tiff);;Tüm dosyalar (*.*)",
-    "pdf": "PDF (*.pdf);;Tüm dosyalar (*.*)",
-    "zip": "ZIP (*.zip);;Tüm dosyalar (*.*)",
-    "word": "Word (*.docx *.doc);;Tüm dosyalar (*.*)",
-    "excel": "Excel (*.xlsx *.xls);;Tüm dosyalar (*.*)",
-    "xlsx": "Excel (*.xlsx);;Tüm dosyalar (*.*)",
-    "csv": "CSV (*.csv *.txt);;Tüm dosyalar (*.*)",
-    "any": "Tüm dosyalar (*.*)",
+    "image": f"{tr(tr(tr('Görseller')))} (*.png *.jpg *.jpeg *.jfif *.webp *.bmp *.gif *.tif *.tiff);;{TUM}",
+    "pdf": f"PDF (*.pdf);;{TUM}",
+    "zip": f"ZIP (*.zip);;{TUM}",
+    "word": f"Word (*.docx *.doc);;{TUM}",
+    "excel": f"Excel (*.xlsx *.xls);;{TUM}",
+    "xlsx": f"Excel (*.xlsx);;{TUM}",
+    "csv": f"CSV (*.csv *.txt);;{TUM}",
+    "any": TUM,
 }
 
 WORD_PDF = r"""
@@ -72,7 +76,7 @@ try {
 """
 
 
-def ok(paths=None, warnings=None, text=None, title="Sonuç"):
+def ok(paths=None, warnings=None, text=None, title=tr("Sonuç")):
     return {
         "paths": [Path(p) for p in (paths or [])],
         "warnings": list(warnings or []),
@@ -240,9 +244,9 @@ def run_ps(script: str, extra: dict | None = None, timeout: int = 180) -> str:
             errors="replace",
         )
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("İşlem çok uzun sürdü ve durduruldu.") from exc
+        raise RuntimeError(tr("İşlem çok uzun sürdü ve durduruldu.")) from exc
     if completed.returncode != 0:
-        message = (completed.stderr or completed.stdout or "Bilinmeyen hata").strip()
+        message = (completed.stderr or completed.stdout or tr("Bilinmeyen hata")).strip()
         raise RuntimeError(" ".join(message.split())[:500])
     return completed.stdout
 
@@ -261,7 +265,7 @@ def friendly_office(message: str, app_name: str) -> str:
         "com type",
     )
     if any(needle in lowered for needle in needles):
-        return f"{app_name} yüklü değil."
+        return tr("{0} yüklü değil.", app_name)
     return message
 
 
@@ -269,7 +273,7 @@ def launch(target: str) -> None:
     try:
         os.startfile(target)
     except OSError as exc:
-        raise RuntimeError(f"Açılamadı: {target}") from exc
+        raise RuntimeError(tr("Açılamadı: {0}", target)) from exc
 
 
 def powershell(command: str) -> None:
@@ -334,7 +338,7 @@ def images_to(paths, kind: str):
         try:
             image = open_image(src)
         except Exception as exc:
-            warnings.append(f"{src.name} açılamadı.")
+            warnings.append(tr("{0} açılamadı.", src.name))
             continue
         if image.info.get("cam_frames", 1) > 1:
             animated = True
@@ -346,10 +350,10 @@ def images_to(paths, kind: str):
         image.close()
         outs.append(dest)
     if animated:
-        warnings.append("Hareketli görselin ilk karesi alındı.")
+        warnings.append(tr("Hareketli görselin ilk karesi alındı."))
     if not outs:
         detail = " ".join(warnings)
-        raise RuntimeError(detail or "Çevrilecek görsel yok.")
+        raise RuntimeError(detail or tr("Çevrilecek görsel yok."))
     return ok(outs, warnings)
 
 
@@ -364,11 +368,11 @@ def images_to_pdf(paths):
         frames.append(flatten(image))
         image.close()
     if not frames:
-        raise RuntimeError("PDF için görsel yok.")
+        raise RuntimeError(tr("PDF için görsel yok."))
     dest = beside(paths[0], ".pdf")
     frames[0].save(dest, "PDF", save_all=True, append_images=frames[1:], resolution=144)
     if animated:
-        warnings.append("Hareketli görselin ilk karesi alındı.")
+        warnings.append(tr("Hareketli görselin ilk karesi alındı."))
     return ok([dest], warnings)
 
 
@@ -381,17 +385,17 @@ def pdf_to_images(paths, kind: str):
         try:
             if document.page_count == 0:
                 continue
-            folder = unique_dir(src.with_name(f"{src.stem} sayfalar"))
+            folder = unique_dir(src.with_name(tr("{0} sayfalar", src.stem)))
             folder.mkdir(parents=True)
             for index, page in enumerate(document, start=1):
                 pixmap = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
-                dest = folder / f"sayfa-{index:03d}{suffix}"
+                dest = folder / tr("sayfa-{0}{1}", f'{index:03d}', suffix)
                 pixmap.save(str(dest))
                 outs.append(dest)
         finally:
             document.close()
     if not outs:
-        raise RuntimeError("PDF sayfası çıkmadı.")
+        raise RuntimeError(tr("PDF sayfası çıkmadı."))
     return ok(outs)
 
 
@@ -413,14 +417,14 @@ def pdf_to_docx(paths):
                     for line in text.splitlines():
                         word.add_paragraph(line)
                 else:
-                    word.add_paragraph("[Bu sayfada metin yok]")
+                    word.add_paragraph(tr("[Bu sayfada metin yok]"))
         finally:
             document.close()
         dest = beside(src, ".docx")
         word.save(str(dest))
         outs.append(dest)
         if not found:
-            warnings.append(f"{src.name} içinde metin yok. Taranmış olabilir; sayfaları PNG al.")
+            warnings.append(tr("{0} içinde metin yok. Taranmış olabilir; sayfaları PNG al.", src.name))
     return ok(outs, warnings)
 
 
@@ -438,7 +442,7 @@ def pdf_to_txt(paths):
         dest.write_text("\n\n".join(parts), encoding="utf-8")
         outs.append(dest)
         if not any(parts):
-            warnings.append(f"{src.name} içinde metin yok.")
+            warnings.append(tr("{0} içinde metin yok.", src.name))
     return ok(outs, warnings)
 
 
@@ -453,7 +457,7 @@ def fit_columns(sheet) -> None:
 
 def clean_sheet_name(base: str, used: set[str]) -> str:
     forbidden = set("\\/*?:[]")
-    cleaned = "".join(ch for ch in base if ch not in forbidden).strip() or "Sayfa"
+    cleaned = "".join(ch for ch in base if ch not in forbidden).strip() or tr("Sayfa")
     cleaned = cleaned[:31]
     name = cleaned
     number = 2
@@ -504,25 +508,25 @@ def pdf_to_xlsx(paths):
                     continue
                 lines = [line for line in page.get_text("text").splitlines() if line.strip()]
                 if lines:
-                    sheet = book.create_sheet(clean_sheet_name(f"Sayfa {page_number}", used))
+                    sheet = book.create_sheet(clean_sheet_name(tr("Sayfa {0}", page_number), used))
                     write_rows(sheet, [[line] for line in lines])
         finally:
             document.close()
         if default.title not in used and len(book.sheetnames) > 1:
             book.remove(default)
         elif default.title == "Sheet" and book.sheetnames == ["Sheet"]:
-            default["A1"] = "Bu PDF içinde aktarılacak içerik bulunamadı."
+            default["A1"] = tr("Bu PDF içinde aktarılacak içerik bulunamadı.")
         dest = beside(src, ".xlsx")
         book.save(str(dest))
         outs.append(dest)
         if table_count == 0:
-            warnings.append("Tablo seçilemedi; satırlar A sütununa yazıldı.")
+            warnings.append(tr("Tablo seçilemedi; satırlar A sütununa yazıldı."))
     return ok(outs, warnings)
 
 
 def pdf_merge(paths):
     if len(list(paths)) < 2:
-        raise RuntimeError("Birleştirmek için en az iki PDF gerekir.")
+        raise RuntimeError(tr("Birleştirmek için en az iki PDF gerekir."))
     output = pymupdf.open()
     try:
         for raw in paths:
@@ -531,7 +535,7 @@ def pdf_merge(paths):
                 output.insert_pdf(source)
             finally:
                 source.close()
-        dest = beside(paths[0], ".pdf", "birlesik")
+        dest = beside(paths[0], ".pdf", tr("birlesik"))
         output.save(str(dest))
     finally:
         output.close()
@@ -541,7 +545,7 @@ def pdf_merge(paths):
 def parse_pages(spec: str, count: int) -> list[int]:
     compact = spec.replace(" ", "")
     if not compact:
-        raise RuntimeError("Sayfa aralığı boş. Örnek: 1-3,5")
+        raise RuntimeError(tr("Sayfa aralığı boş. Örnek: 1-3,5"))
     found = []
     seen = set()
     try:
@@ -558,12 +562,12 @@ def parse_pages(spec: str, count: int) -> list[int]:
                 numbers = [int(part)]
             for number in numbers:
                 if number < 1 or number > count:
-                    raise RuntimeError(f"Sayfa {number} yok. Bu dosyada {count} sayfa var.")
+                    raise RuntimeError(tr("Sayfa {0} yok. Bu dosyada {1} sayfa var.", number, count))
                 if number not in seen:
                     seen.add(number)
                     found.append(number)
     except ValueError as exc:
-        raise RuntimeError("Aralık anlaşılmadı. Örnek: 1-3,5") from exc
+        raise RuntimeError(tr("Aralık anlaşılmadı. Örnek: 1-3,5")) from exc
     return found
 
 
@@ -573,13 +577,13 @@ def pdf_split_all(paths):
         src = Path(raw)
         document = pymupdf.open(src)
         try:
-            folder = unique_dir(src.with_name(f"{src.stem} bolundu"))
+            folder = unique_dir(src.with_name(tr("{0} bolundu", src.stem)))
             folder.mkdir(parents=True)
             for index in range(document.page_count):
                 single = pymupdf.open()
                 try:
                     single.insert_pdf(document, from_page=index, to_page=index)
-                    dest = folder / f"sayfa-{index + 1:03d}.pdf"
+                    dest = folder / tr("sayfa-{0}.pdf", f'{index + 1:03d}')
                     single.save(str(dest))
                     outs.append(dest)
                 finally:
@@ -587,7 +591,7 @@ def pdf_split_all(paths):
         finally:
             document.close()
     if not outs:
-        raise RuntimeError("Bölünecek sayfa yok.")
+        raise RuntimeError(tr("Bölünecek sayfa yok."))
     return ok(outs)
 
 
@@ -602,7 +606,7 @@ def pdf_extract(paths, spec: str):
             try:
                 for page in pages:
                     single.insert_pdf(document, from_page=page - 1, to_page=page - 1)
-                dest = beside(src, ".pdf", "secilen")
+                dest = beside(src, ".pdf", tr("secilen"))
                 single.save(str(dest))
                 outs.append(dest)
             finally:
@@ -610,7 +614,7 @@ def pdf_extract(paths, spec: str):
         finally:
             document.close()
     if not outs:
-        raise RuntimeError("Seçilen sayfa bulunamadı.")
+        raise RuntimeError(tr("Seçilen sayfa bulunamadı."))
     return ok(outs)
 
 
@@ -622,7 +626,7 @@ def compress_images(paths, quality: int):
         flatten(image).save(dest, "JPEG", quality=int(quality), optimize=True)
         image.close()
         outs.append(dest)
-    return ok(outs, [f"JPEG kalitesi {quality}."])
+    return ok(outs, [tr("JPEG kalitesi {0}.", quality)])
 
 
 def resize_images(paths, width: int):
@@ -654,7 +658,7 @@ def rotate_images(paths, degrees: int):
 def make_zip(paths):
     items = [Path(raw) for raw in paths]
     if not items:
-        raise RuntimeError("Ziplemek için dosya yok.")
+        raise RuntimeError(tr("Ziplemek için dosya yok."))
     if len(items) == 1 and items[0].is_dir():
         base = items[0]
         dest = unique(base.with_name(base.name + ".zip"))
@@ -680,7 +684,7 @@ def safe_extract(archive: zipfile.ZipFile, dest: Path) -> None:
     for info in archive.infolist():
         target = (root / info.filename).resolve()
         if target != root and root not in target.parents:
-            raise RuntimeError("ZIP içinde güvenli olmayan bir yol var, açılmadı.")
+            raise RuntimeError(tr("ZIP içinde güvenli olmayan bir yol var, açılmadı."))
     archive.extractall(root)
 
 
@@ -694,7 +698,7 @@ def unzip(paths):
             with zipfile.ZipFile(src) as archive:
                 safe_extract(archive, dest)
         except zipfile.BadZipFile as exc:
-            raise RuntimeError(f"{src.name} geçerli bir ZIP değil.") from exc
+            raise RuntimeError(tr("{0} geçerli bir ZIP değil.", src.name)) from exc
         outs.append(dest)
     return ok(outs)
 
@@ -705,7 +709,7 @@ def fmt_size(size: int) -> str:
         if value < 1024 or unit == "TB":
             if unit == "B":
                 return f"{int(value)} {unit}"
-            return f"{value:.1f} {unit}"
+            return dil.sayi(f"{value:.1f}") + f" {unit}"
         value /= 1024
     return f"{size} B"
 
@@ -715,15 +719,15 @@ def summary_text(paths) -> str:
     for raw in paths:
         path = Path(raw)
         if path.is_dir():
-            lines.append(f"{path.name}/\nklasör")
+            lines.append(tr("{0}/\nklasör", path.name))
             continue
-        kind = path.suffix.lower() or "uzantısız"
+        kind = path.suffix.lower() or tr("uzantısız")
         lines.append(f"{path.name}\n{fmt_size(path.stat().st_size)}  ·  {kind}")
-    return "\n\n".join(lines) or "Dosya yok."
+    return "\n\n".join(lines) or tr("Dosya yok.")
 
 
 def file_summary(paths):
-    return ok(text=summary_text(paths), title="Dosya özeti")
+    return ok(text=summary_text(paths), title=tr("Dosya özeti"))
 
 
 def hash_text(paths) -> str:
@@ -731,7 +735,7 @@ def hash_text(paths) -> str:
     for raw in paths:
         path = Path(raw)
         if not path.is_file():
-            blocks.append(f"{path.name}\nDosya değil, atlandı.")
+            blocks.append(tr("{0}\nDosya değil, atlandı.", path.name))
             continue
         md5 = hashlib.md5()
         sha = hashlib.sha256()
@@ -740,20 +744,20 @@ def hash_text(paths) -> str:
                 md5.update(chunk)
                 sha.update(chunk)
         blocks.append(f"{path.name}\nMD5    {md5.hexdigest()}\nSHA256 {sha.hexdigest()}")
-    return "\n\n".join(blocks) or "Dosya yok."
+    return "\n\n".join(blocks) or tr("Dosya yok.")
 
 
 def file_hashes(paths):
-    return ok(text=hash_text(paths), title="Sağlama")
+    return ok(text=hash_text(paths), title=tr("Sağlama"))
 
 
 def rename_path(path, new_name: str) -> Path:
     path = Path(path)
     new_name = new_name.strip()
     if not new_name or new_name in {".", ".."}:
-        raise RuntimeError("Ad boş olamaz.")
+        raise RuntimeError(tr("Ad boş olamaz."))
     if any(char in new_name for char in '<>:"/\\|?*'):
-        raise RuntimeError("Adında kullanılamayan karakter var.")
+        raise RuntimeError(tr("Adında kullanılamayan karakter var."))
     if Path(new_name).suffix == "":
         new_name += path.suffix
     dest = path.with_name(new_name)
@@ -813,7 +817,7 @@ def xlsx_to_csv(paths):
             outs.append(dest)
         finally:
             book.close()
-    return ok(outs, ["Ayraç olarak noktalı virgül kullanıldı."])
+    return ok(outs, [tr("Ayraç olarak noktalı virgül kullanıldı.")])
 
 
 def word_to_pdf(paths):
@@ -866,6 +870,8 @@ def append_note(text: str) -> Path:
 
 
 def transform(text: str, mode: str) -> str:
+    if dil.KOD != "tr" and mode in ("upper", "lower"):
+        return text.upper() if mode == "upper" else text.lower()
     if mode == "upper":
         return text.replace("i", "İ").replace("ı", "I").upper()
     if mode == "lower":
@@ -885,10 +891,7 @@ def count_text(text: str) -> str:
     gapless = text.replace(" ", "").replace("\n", "").replace("\t", "")
     lines = text.splitlines()
     return (
-        f"Karakter: {len(text)}\n"
-        f"Boşluksuz: {len(gapless)}\n"
-        f"Kelime: {len(words)}\n"
-        f"Satır: {len(lines)}"
+        tr("Karakter: {0}\nBoşluksuz: {1}\nKelime: {2}\nSatır: {3}", len(text), len(gapless), len(words), len(lines))
     )
 
 
@@ -898,7 +901,7 @@ def qr_png(text: str, dest: Path):
     try:
         image = qrcode.make(text)
     except Exception as exc:
-        raise RuntimeError("Bu metin QR koduna sığmadı.") from exc
+        raise RuntimeError(tr("Bu metin QR koduna sığmadı.")) from exc
     dest = unique(dest)
     image.save(dest)
     return ok([dest])
@@ -920,47 +923,47 @@ $liste = Get-CimInstance Win32_NetworkAdapter | Where-Object { $_.NetConnectionI
   }
 }
 $pc = Get-CimInstance Win32_ComputerSystem
-$grup = if ($pc.PartOfDomain) { "Etki alanı: $($pc.Domain)" } else { "Çalışma grubu: $($pc.Workgroup)" }
-ConvertTo-Json -Depth 4 -Compress @{ grup = $grup; kartlar = @($liste) }
+$grup = if ($pc.PartOfDomain) { "$($pc.Domain)" } else { "$($pc.Workgroup)" }
+ConvertTo-Json -Depth 4 -Compress @{ etki = [bool]$pc.PartOfDomain; grup = $grup; kartlar = @($liste) }
 """
 
 
 def network_lines(data: dict, host: str) -> str:
-    grup = data["grup"]
-    lines = [f"Bilgisayar: {host}", grup]
+    grup = tr("Etki alanı: {0}", data['grup']) if data["etki"] else tr("Çalışma grubu: {0}", data['grup'])
+    lines = [tr("Bilgisayar: {0}", host), grup]
     cards = data["kartlar"]
     # İnternete çıkan kart (ağ geçidi olan) önce gelir.
     for card in sorted((c for c in cards if c["acik"]), key=lambda c: (not c["gecit"], c["metrik"])):
-        lines += ["", f"— {card['ad'] or card['aygit']} (bağlı) —"]
+        lines += ["", tr("— {0} (bağlı) —", card['ad'] or card['aygit'])]
         for address, mask in zip(card["ip"], card["maske"]):
             if ":" in address:
                 lines.append(f"IPv6: {address} /{mask}")
             else:
-                lines += [f"IP adresi: {address}", f"Alt ağ maskesi: {mask}"]
-        lines.append("IP türü: " + ("Dinamik (DHCP, otomatik)" if card["dhcp"] else "Statik (elle girilmiş)"))
+                lines += [tr("IP adresi: {0}", address), tr("Alt ağ maskesi: {0}", mask)]
+        lines.append(tr("IP türü: ") + (tr("Dinamik (DHCP, otomatik)") if card["dhcp"] else tr("Statik (elle girilmiş)")))
         speed = int(card["hiz"] or 0)
         rows = [
-            ("Ağ geçidi", ", ".join(card["gecit"])),
+            (tr("Ağ geçidi"), ", ".join(card["gecit"])),
             ("DNS", ", ".join(dict.fromkeys(card["dns"]))),
-            ("MAC adresi", card["mac"]),
-            ("DHCP sunucusu", card["sunucu"] if card["dhcp"] else ""),
-            ("IP yenilenme", card["kira"] if card["dhcp"] else ""),
-            ("Hız", f"{speed / 1e6:.0f} Mbit/sn" if 0 < speed < 1e12 else ""),
-            ("Kart", card["aygit"]),
+            (tr("MAC adresi"), card["mac"]),
+            (tr("DHCP sunucusu"), card["sunucu"] if card["dhcp"] else ""),
+            (tr("IP yenilenme"), card["kira"] if card["dhcp"] else ""),
+            (tr("Hız"), tr("{0} Mbit/sn", f'{speed / 1000000.0:.0f}') if 0 < speed < 1e12 else ""),
+            (tr("Kart"), card["aygit"]),
         ]
         lines += [f"{name}: {value}" for name, value in rows if value]
     if not any(c["acik"] for c in cards):
-        lines += ["", "Şu an bağlı ağ yok."]
+        lines += ["", tr("Şu an bağlı ağ yok.")]
     idle = [c for c in cards if not c["acik"] and c["mac"]]
     if idle:
-        lines += ["", "— Bağlı olmayan kartlar —"]
+        lines += ["", tr("— Bağlı olmayan kartlar —")]
         lines += [f"{c['ad']}: {c['mac']}  ({c['aygit']})" for c in idle]
     return "\n".join(lines)
 
 
 def network_info():
     data = json.loads(run_ps(NETWORK, timeout=30))
-    return ok(text=network_lines(data, socket.gethostname()), title="Ağ bilgileri")
+    return ok(text=network_lines(data, socket.gethostname()), title=tr("Ağ bilgileri"))
 
 
 def lock_workstation() -> None:
@@ -971,7 +974,7 @@ def sleep_pc() -> None:
     powrprof = ctypes.WinDLL("powrprof")
     powrprof.SetSuspendState.restype = ctypes.c_int
     if not powrprof.SetSuspendState(0, 1, 0):
-        raise RuntimeError("Uyku moduna geçilemedi.")
+        raise RuntimeError(tr("Uyku moduna geçilemedi."))
 
 
 def monitor_off() -> None:

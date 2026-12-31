@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import json
 import math
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -28,12 +30,18 @@ from PySide6.QtGui import (
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
+import ada
 import araclar
 import bellek
 import cam
+import dil
 import disk
+import dok
 import islem
+import kayit
 import pencereler as pen
+import sistem
+from dil import tr
 from eylemler import Bolum, Eylem, Islemler
 
 SERVER = "Toolbox-" + os.environ.get("USERNAME", "user")
@@ -64,7 +72,7 @@ def log(message: str) -> None:
 
 
 KURULU = bool(getattr(sys, "frozen", False))
-SURUM = "1.2.0"
+SURUM = "1.4.0"
 
 
 def pythonw_path() -> str:
@@ -85,6 +93,7 @@ def icon_path() -> str:
 
 class Cubuk(QWidget):
     hotkey = Signal()
+    kayit_tusu = Signal()
 
     def __init__(self):
         super().__init__(None)
@@ -101,14 +110,16 @@ class Cubuk(QWidget):
         self.setAcceptDrops(True)
 
         self.log = log
+        self.restart = False
         self.files: list[str] = []
         self.state = {"sabit": False, "y": None, "buzlu": False, "gorunur": False, "tema": "oto", "renk": "yok", "say": {}}
         self._load()
         self.toast = pen.Toast()
         self.isler = Islemler(self)
+        self.ada = ada.Ada(self)
         self.key_name = ""
-        self.hizli = Bolum("Hızlı", "\ue735", "#4C8DFF")
-        self.ayarlar = Bolum("Ayarlar", "\ue713", "#8E9AAF")
+        self.hizli = Bolum(tr("Hızlı"), "\ue735", "#4C8DFF")
+        self.ayarlar = Bolum(tr("Ayarlar"), "\ue713", "#8E9AAF")
         self.cats = [self.hizli, *self.isler.bolumler]
         self._fill_quick()
         self._fill_settings()
@@ -162,6 +173,7 @@ class Cubuk(QWidget):
         self._tray()
         QGuiApplication.primaryScreen().availableGeometryChanged.connect(lambda _g: self._place())
         self.hotkey.connect(self.spotlight)
+        self.kayit_tusu.connect(lambda: self.ayar_bas("kayit"))
         threading.Thread(target=self._hotkey_loop, daemon=True).start()
 
     # --- Durum ---------------------------------------------------------------
@@ -198,7 +210,7 @@ class Cubuk(QWidget):
         return points * 0.5 ** (max(0.0, time.time() - when) / (7 * 86400))
 
     def _fill_quick(self):
-        find = Eylem("ara", "Ara", "\ue721", f"İşlem, uygulama, hesap.\n{self.key_name}", self.spotlight)
+        find = Eylem("ara", tr("Ara"), "\ue721", tr("İşlem, uygulama, hesap.\n{0}", self.key_name), self.spotlight)
         self.hizli.eylemler = [find] + [self.isler.bul(i)[0] for i in self.favorites()]
 
     def _fill_settings(self):
@@ -216,11 +228,14 @@ class Cubuk(QWidget):
         def visible():
             cam.AYAR["gorunur"] = self.state["gorunur"]
             cam.exclude_from_capture(self, not self.state["gorunur"])
+            for window in self.ada.pencereler():
+                if window is not None:
+                    window.cekimde(self.state["gorunur"])
 
         def startup():
             on = not islem.startup_enabled()
             islem.set_startup(on, pythonw_path(), script_path(), icon_path())
-            self.toast.say("Bilgisayarla birlikte açılacak." if on else "Açılışta başlamayacak.")
+            self.toast.say(tr("Bilgisayarla birlikte açılacak.") if on else tr("Açılışta başlamayacak."))
 
         def look(key, options):
             """Basıldıkça sıradaki seçeneğe geçer."""
@@ -239,21 +254,41 @@ class Cubuk(QWidget):
             return go
 
         def names():
-            tema.ad = f"Tema: {cam.TEMALAR[self.state['tema']]}"
-            renk.ad = f"Renk: {cam.RENKLER[self.state['renk']][0]}"
+            tema.ad = tr("Tema: {0}", cam.TEMALAR[self.state['tema']])
+            renk.ad = tr("Renk: {0}", cam.RENKLER[self.state['renk']][0])
 
-        tema = Eylem("a_tema", "", "\ue793", "Bastıkça Otomatik, Açık, Koyu arasında geçer.", look("tema", cam.TEMALAR), kal=True, acik=lambda: self.state["tema"] != "oto")
-        renk = Eylem("a_renk", "", "\ue771", "Bastıkça camın rengi değişir.", look("renk", cam.RENKLER), kal=True, acik=lambda: self.state["renk"] != "yok")
+        def language():
+            names_ = dil.diller()
+            codes = ["", *names_]
+            labels = [tr("Bilgisayarın dili ({0})", names_[dil.pc_dili()]), *names_.values()]
+            row = pen.pick(tr("Dil seç"), tr("Toolbox seçtiğin dille yeniden açılır."), labels, codes.index(dil.secili()))
+            if row is None or codes[row] == dil.secili():
+                return
+            dil.sec(codes[row])
+            if (codes[row] or dil.pc_dili()) != dil.KOD:
+                self.restart = True
+                self.quit_app()
+
+        tema = Eylem("a_tema", "", "\ue793", tr("Bastıkça Otomatik, Açık, Koyu arasında geçer."), look("tema", cam.TEMALAR), kal=True, acik=lambda: self.state["tema"] != "oto")
+        renk = Eylem("a_renk", "", "\ue771", tr("Bastıkça camın rengi değişir."), look("renk", cam.RENKLER), kal=True, acik=lambda: self.state["renk"] != "yok")
         names()
         self.ayarlar.eylemler = [
             tema,
             renk,
-            Eylem("a_sabit", "Hep açık", "\ue718", "Çubuk kenara gizlenmez.", flip("sabit"), kal=True, acik=lambda: self.state["sabit"]),
-            Eylem("a_buzlu", "Buzlu cam", "\ue790", "Berrak yerine buğulu cam kullanır.", flip("buzlu", glass), kal=True, acik=lambda: self.state["buzlu"]),
-            Eylem("a_gorun", "Çekimde görün", "\ue722", "Ekran görüntüsünde çıkar, ama cam arkasını canlı göstermez.", flip("gorunur", visible), kal=True, acik=lambda: self.state["gorunur"]),
-            Eylem("a_acilis", "Açılışta başlat", "\ue7b5", "Bilgisayar açılınca gelir.", startup, kal=True, acik=islem.startup_enabled),
-            Eylem("a_cikis", "Çıkış", "\ue711", "Toolbox'ı kapatır.", self.quit_app, tehlike=True),
+            Eylem("a_ada", "Ada", "\ue78b", tr("Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır."), self.ada.ac_kapa, kal=True, acik=lambda: self.ada.ayar["acik"]),
+            Eylem("a_baslat", tr("Başlat çubuğu"), "\ue8fc", tr("Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner."), self.ada.baslat_degis, kal=True, acik=lambda: self.ada.ayar["baslat"]),
+            Eylem("a_dil", tr("Dil: {0}", dil.diller()[dil.KOD]), "\ue774", tr("Toolbox'ın dilini değiştirir."), language),
+            Eylem("a_sabit", tr("Hep açık"), "\ue718", tr("Çubuk kenara gizlenmez."), flip("sabit"), kal=True, acik=lambda: self.state["sabit"]),
+            Eylem("a_buzlu", tr("Buzlu cam"), "\ue790", tr("Berrak yerine buğulu cam kullanır."), flip("buzlu", glass), kal=True, acik=lambda: self.state["buzlu"]),
+            Eylem("a_gorun", tr("Çekimde görün"), "\ue722", tr("Ekran görüntüsünde çıkar, ama cam arkasını canlı göstermez."), flip("gorunur", visible), kal=True, acik=lambda: self.state["gorunur"]),
+            Eylem("a_acilis", tr("Açılışta başlat"), "\ue7b5", tr("Bilgisayar açılınca gelir."), startup, kal=True, acik=islem.startup_enabled),
+            Eylem("a_cikis", tr("Çıkış"), "\ue711", tr("Toolbox'ı kapatır."), self.quit_app, tehlike=True),
         ]
+
+    def ayar_bas(self, ident):
+        """Ayar ya da işlem düğmesine kısayoldan ve Ada'dan basar."""
+        found = next((e for e in self.ayarlar.eylemler if e.id == ident), None)
+        self.isler.run(found or self.isler.bul(ident)[0])
 
     def files_changed(self):
         self.files[:] = [f for f in self.files if os.path.exists(f)]
@@ -267,8 +302,8 @@ class Cubuk(QWidget):
         self.files_changed()
         if self.files:
             suffixes = {Path(f).suffix.lower() for f in self.files}
-            name = "Görsel" if suffixes <= islem.IMAGE_EXT else (
-                "PDF ve Ofis" if suffixes <= {".pdf", ".csv", *islem.WORD_EXT, *islem.EXCEL_EXT} else "Dosya"
+            name = tr("Görsel") if suffixes <= islem.IMAGE_EXT else (
+                tr("PDF ve Ofis") if suffixes <= {".pdf", ".csv", *islem.WORD_EXT, *islem.EXCEL_EXT} else tr("Dosya")
             )
             index = next(i for i, c in enumerate(self.cats) if c.ad == name)
             self.show_now()
@@ -353,7 +388,7 @@ class Cubuk(QWidget):
             self.bead_y.jump(self.bead_y.to)
             self.ring_y.jump(self.ring_y.to)
         self.bead_k.to = 1
-        if self.cats[index].ad == "Müzik":
+        if self.cats[index].ad == tr("Müzik"):
             self._ask_song()
 
     def _show_ring(self, bolum):
@@ -591,7 +626,7 @@ class Cubuk(QWidget):
         if abs(self.wheel) >= 120:
             step = -1 if self.wheel > 0 else 1
             self.wheel = 0
-            if self.shown.ad == "Müzik" and self.pages() == 1:
+            if self.shown.ad == tr("Müzik") and self.pages() == 1:
                 # Müzikte tekerlek sesi ayarlar.
                 islem.volume("up" if step < 0 else "down")
             else:
@@ -634,20 +669,20 @@ class Cubuk(QWidget):
         self.isler.reminders.check()
         clock = left or datetime.now().strftime("%H:%M")
         name, live = self.shown.ad, ""
-        if name == "Sistem":
+        if name == tr("Sistem"):
             live = araclar.live_stats()
-        elif name == "Notlar":
-            live = self.isler.reminders.next_text() or "Hatırlatıcı yok"
-        elif name == "Müzik":
-            live = self.song or "Tekerlek sesi ayarlar"
+        elif name == tr("Notlar"):
+            live = self.isler.reminders.next_text() or tr("Hatırlatıcı yok")
+        elif name == tr("Müzik"):
+            live = self.song or tr("Tekerlek sesi ayarlar")
             if self.open and self.ring_on:
                 self._ask_song()
-        elif name == "Hızlı":
-            live = "Kullandıkça sana\ngöre değişir"
-        elif name == "Pencere":
-            live = "Öndeki pencereye uygulanır"
-        elif name in ("Görsel", "PDF ve Ofis", "Dosya"):
-            live = f"{len(self.files)} dosya seçili" if self.files else "Dosyayı buraya\nsürükleyebilirsin"
+        elif name == tr("Hızlı"):
+            live = tr("Kullandıkça sana\ngöre değişir")
+        elif name == tr("Pencere"):
+            live = tr("Öndeki pencereye uygulanır")
+        elif name in (tr("Görsel"), tr("PDF ve Ofis"), tr("Dosya")):
+            live = tr("{0} dosya seçili", len(self.files)) if self.files else tr("Dosyayı buraya\nsürükleyebilirsin")
         if (clock, live) != (self.clock, self.live):
             self.clock, self.live = clock, live
             if self.open:
@@ -739,7 +774,7 @@ class Cubuk(QWidget):
             cam.draw_icon(p, x, y, bolum.simge, size, color)
         p.setFont(cam.text_font(12, QFont.Weight.DemiBold))
         cam.draw_text(p, QRectF(mid - 31, PAD + 9, 62, 18), Qt.AlignmentFlag.AlignCenter, self.clock, ink)
-        foot = f"{len(self.files)} dosya" if self.files else "Uyanık" if self.isler.awake else ""
+        foot = tr("{0} dosya", len(self.files)) if self.files else tr("Uyanık") if self.isler.awake else ""
         if foot:
             p.setFont(cam.text_font(10.5, QFont.Weight.DemiBold))
             cam.draw_text(p, QRectF(mid - 31, PAD + self.bar_h - 27, 62, 18), Qt.AlignmentFlag.AlignCenter, foot, ink)
@@ -783,7 +818,11 @@ class Cubuk(QWidget):
         hovered = items[self.hover_item] if 0 <= self.hover_item < len(items) else None
         title = hovered.ad if hovered else self.shown.ad
         sub = hovered.aciklama if hovered else self.live
-        p.setFont(cam.text_font(16, QFont.Weight.DemiBold))
+        # Bazı dillerde ad uzundur; daireye sığana kadar küçülür.
+        for size in (16, 14.5, 13, 12, 11):
+            p.setFont(cam.text_font(size, QFont.Weight.DemiBold))
+            if p.fontMetrics().horizontalAdvance(title) <= 154:
+                break
         cam.draw_text(p, QRectF(cx - 78, cy - 40, 156, 26), Qt.AlignmentFlag.AlignCenter, title, ink)
         p.setFont(cam.text_font(12))
         cam.draw_text(p, QRectF(cx - 70, cy - 11, 140, 52), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap, sub, ink)
@@ -801,10 +840,12 @@ class Cubuk(QWidget):
         self.tray = QSystemTrayIcon(QIcon(icon_path()), self)
         self.tray.setToolTip("Toolbox")
         self.menu = QMenu()
-        self.menu.addAction("Göster", self.show_now)
-        self.menu.addAction("Ara", self.spotlight)
+        self.menu.addAction(tr("Göster"), self.show_now)
+        self.menu.addAction(tr("Ara"), self.spotlight)
+        self.menu.addAction(tr("Ada: aç / kapat"), self.ada.ac_kapa)
+        self.menu.addAction(tr("Başlat çubuğu: Orijinal / Ada"), self.ada.baslat_degis)
         self.menu.addSeparator()
-        self.menu.addAction("Çıkış", self.quit_app)
+        self.menu.addAction(tr("Çıkış"), self.quit_app)
         self.tray.setContextMenu(self.menu)
         self.tray.activated.connect(
             lambda reason: self.show_now() if reason == QSystemTrayIcon.ActivationReason.Trigger else None
@@ -814,17 +855,18 @@ class Cubuk(QWidget):
     def _hotkey_loop(self):
         user = ctypes.windll.user32
         # 0x4000: basılı tutunca tekrar etmesin. İlk boşta olan kısayol alınır.
-        for mods, name in ((0x4003, "Ctrl+Alt+Boşluk"), (0x4006, "Ctrl+Shift+Boşluk"), (0x4005, "Alt+Shift+Boşluk")):
+        for mods, name in ((0x4003, "Ctrl+Alt+" + tr("Boşluk")), (0x4006, "Ctrl+Shift+" + tr("Boşluk")), (0x4005, "Alt+Shift+" + tr("Boşluk"))):
             if user.RegisterHotKey(None, 1, mods, 0x20):
                 self.key_name = name
                 break
         else:
             log("Arama kısayolu alınamadı, hepsi başka programlarda.")
-            return
+        if not user.RegisterHotKey(None, 2, 0x4003, 0x52):
+            log("Kayıt kısayolu (Ctrl+Alt+R) başka programda.")
         message = wintypes.MSG()
         while user.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             if message.message == 0x0312:
-                self.hotkey.emit()
+                (self.kayit_tusu if message.wParam == 2 else self.hotkey).emit()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -832,6 +874,13 @@ class Cubuk(QWidget):
 
     def quit_app(self):
         self._save()
+        try:
+            if self.isler.kayit is not None:
+                self.isler.kayit.dur_ve_bekle()
+            self.ada.kapat()
+        except Exception as exc:  # Ada'daki bir aksaklık kapanmayı engellemesin.
+            log(f"Ada kapanırken: {exc!r}")
+            dok.baslat_geri()
         if self.isler.note_panel is not None:
             self.isler.note_panel.save()
         araclar.keep_awake(False)
@@ -853,8 +902,14 @@ def close_running() -> int:
 def self_check(report: str) -> int:
     """Paketin içinde eksik parça var mı diye temel işleri dener."""
     import tempfile
+    from concurrent.futures import ThreadPoolExecutor
 
     from PIL import Image, ImageDraw
+
+    def apart(fn):
+        # Ada bunları arka planda sorar; denetim de aynı yoldan geçer.
+        with ThreadPoolExecutor(1) as pool:
+            return pool.submit(fn).result(30)
 
     lines = []
     with tempfile.TemporaryDirectory() as folder:
@@ -876,6 +931,11 @@ def self_check(report: str) -> int:
             ("ag", lambda: islem.network_info()["text"].index("MAC")),
             ("ram", bellek.uygulamalar),
             ("disk", lambda: disk.suruculer()[0]),
+            ("ses", lambda: apart(sistem.ses_oku)),
+            ("muzik", lambda: apart(lambda: sistem.muzik_oku({}))),
+            ("radyo", lambda: apart(sistem.radyo_oku)),
+            ("kayit", lambda: kayit.dene(Path(folder))),
+            ("dil", lambda: [json.loads((dil.KLASOR / f"{k}.json").read_text(encoding="utf-8"))["Kapat"] for k in ("en", "de", "fr", "es", "ru")]),
             ("simge", lambda: Path(icon_path()).stat()),
         ]
         for name, step in steps:
@@ -936,11 +996,21 @@ def main():
 
     server.newConnection.connect(wake)
     bar.show()
+    # Beklenmeyen kapanışta da Windows başlat çubuğu geri gelir.
+    atexit.register(dok.baslat_geri)
+    app.commitDataRequest.connect(lambda _m: dok.baslat_geri())
+    bar.ada.basla()
     # İlk açılışta kendini tanıtsın.
     bar.greet = time.perf_counter() + 5
     QTimer.singleShot(500, bar.show_now)
     QTimer.singleShot(900, lambda: bar._select(0))
-    return app.exec()
+    code = app.exec()
+    if bar.restart:
+        # Yeni kopya açılırken bu kopya kapıyı tutmasın, yoksa yenisi hemen kapanır.
+        server.close()
+        command = [sys.executable] if KURULU else [pythonw_path(), script_path()]
+        subprocess.Popen(command, env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}, close_fds=True)
+    return code
 
 
 if __name__ == "__main__":

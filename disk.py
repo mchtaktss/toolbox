@@ -17,13 +17,15 @@ from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton, QStyledItemDelegate, QStyle
 
 import cam
+import dil
 import islem
 import pencereler as pen
 from bellek import _Is, boyut
+from dil import tr
 
 RENK = "#4C8DFF"
 ADET = 100
-TUR = {2: "Çıkarılabilir", 3: "Yerel disk", 4: "Ağ sürücüsü"}
+TUR = {2: tr("Çıkarılabilir"), 3: tr("Yerel disk"), 4: tr("Ağ sürücüsü")}
 
 FIZIKSEL = r"""
 $ErrorActionPreference = 'Stop'
@@ -35,7 +37,7 @@ $liste = Get-Partition | Where-Object { [int]$_.DriveLetter } | ForEach-Object {
 }
 ConvertTo-Json -Compress @($liste)
 """
-SAGLIK = {"Healthy": "sağlam", "Warning": "uyarı veriyor", "Unhealthy": "arızalı"}
+SAGLIK = {"Healthy": tr("sağlam"), "Warning": tr("uyarı veriyor"), "Unhealthy": tr("arızalı")}
 
 
 def suruculer() -> list[dict]:
@@ -62,7 +64,7 @@ def suruculer() -> list[dict]:
         kind = row["tip"] if row["tip"] in ("SSD", "HDD") else ""
         parts = [row["model"], " ".join(p for p in (row["yol"], kind) if p)]
         if row["saglik"] in SAGLIK:
-            parts.append("disk " + SAGLIK[row["saglik"]])
+            parts.append(tr("disk ") + SAGLIK[row["saglik"]])
         for drive in out:
             if drive["harf"] == row["harf"]:
                 drive["fiziksel"] = "  ·  ".join(p for p in parts if p)
@@ -187,7 +189,7 @@ class _Satir(QStyledItemDelegate):
         p.drawText(r.adjusted(12, 21, -100, -3), Qt.AlignmentFlag.AlignVCenter,
                    p.fontMetrics().elidedText(folder, Qt.TextElideMode.ElideMiddle, width))
         try:
-            date = datetime.fromtimestamp(row["tarih"]).strftime("%d.%m.%Y")
+            date = datetime.fromtimestamp(row["tarih"]).strftime(tr("%d.%m.%Y"))
         except (OSError, ValueError, OverflowError):
             date = ""
         p.drawText(r.adjusted(0, 21, -12, -3), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, date)
@@ -200,10 +202,10 @@ class DiskPenceresi(pen.GlassDialog):
         self.scan = None
         self.drive = None
         self.found = {}  # Bitmiş taramalar: sürücü harfi -> sonuç.
-        self.heading("Disk durumu")
+        self.heading(tr("Disk durumu"))
         self.tabs = QHBoxLayout()
         self.box.addLayout(self.tabs)
-        self.durum = QLabel("Sürücüler okunuyor…")
+        self.durum = QLabel(tr("Sürücüler okunuyor…"))
         self.box.addWidget(self.durum)
         self.cubuk = QProgressBar()
         self.cubuk.setTextVisible(False)
@@ -222,14 +224,14 @@ class DiskPenceresi(pen.GlassDialog):
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.liste.itemClicked.connect(self._goster)
         self.box.addWidget(self.liste, 1)
-        self.buttons(("Yeniden tara", self.yenile, False), ("Kapat", self.accept, True))
+        self.buttons((tr("Yeniden tara"), self.yenile, False), (tr("Kapat"), self.accept, True))
         self.job = _Is(suruculer)
         self.job.done.connect(self._geldi)
         self.job.start()
 
     def _geldi(self, drives, error):
         if error or not drives:
-            self.durum.setText(error or "Sürücü bulunamadı.")
+            self.durum.setText(error or tr("Sürücü bulunamadı."))
             return
         for drive in drives if len(drives) > 1 else []:
             button = QPushButton(f"{drive['harf']}:")
@@ -254,8 +256,7 @@ class DiskPenceresi(pen.GlassDialog):
         )
         self.cubuk.setValue(round(percent))
         self.durum.setText(
-            f"{drive['harf']}:   %{percent:.0f} dolu   ·   {boyut(drive['dolu'])} kullanılan   ·   "
-            f"{boyut(drive['bos'])} boş   ·   toplam {boyut(drive['toplam'])}"
+            tr("{0}:   %{1} dolu   ·   {2} kullanılan   ·   {3} boş   ·   toplam {4}", drive['harf'], f'{percent:.0f}', boyut(drive['dolu']), boyut(drive['bos']), boyut(drive['toplam']))
         )
         self.ayrinti.setText("  ·  ".join(x for x in (drive["ad"], drive["tur"], drive["sistem"], drive["fiziksel"]) if x))
         self._dur()
@@ -263,7 +264,7 @@ class DiskPenceresi(pen.GlassDialog):
         if drive["harf"] in self.found:
             self._yaz(self.found[drive["harf"]], True)
             return
-        self.bilgi.setText("En büyük dosyalar aranıyor…")
+        self.bilgi.setText(tr("En büyük dosyalar aranıyor…"))
         self.scan = Tarama(drive["kok"], workers=8 if "SSD" in drive["fiziksel"] else 3)
         self.scan.ilerleme.connect(self._yaz)
         self.scan.start()
@@ -283,14 +284,14 @@ class DiskPenceresi(pen.GlassDialog):
             self.sec(self.drive)
 
     def _yaz(self, result, finished):
-        count = f"{result['sayi']:,}".replace(",", ".")
+        count = f"{result['sayi']:,}".replace(",", dil.BINLIK)
         if finished:
             self.found[self.drive["harf"]] = result
-            text = f"En büyük {len(result['dosyalar'])} dosya  ({count} dosya tarandı). Tıklayınca klasöründe gösterir."
+            text = tr("En büyük {0} dosya  ({1} dosya tarandı). Tıklayınca klasöründe gösterir.", len(result['dosyalar']), count)
             if result["kapali"]:
-                text += f" Yönetici izni isteyen {result['kapali']} klasöre bakılamadı."
+                text += tr(" Yönetici izni isteyen {0} klasöre bakılamadı.", result['kapali'])
         else:
-            text = f"Taranıyor… {count} dosyaya bakıldı."
+            text = tr("Taranıyor… {0} dosyaya bakıldı.", count)
         self.bilgi.setText(text)
         place = self.liste.verticalScrollBar().value()
         self.liste.clear()

@@ -1,6 +1,6 @@
 # Üçüncü taraf lisansları
 
-Toolbox aşağıdaki açık kaynak bileşenleri kullanır. Sürümler, 1.2.0 kurulum dosyasının içindekilerdir. Her bileşenin hakkı kendi sahiplerine aittir ve kendi lisansıyla dağıtılır.
+Toolbox aşağıdaki açık kaynak bileşenleri kullanır. Sürümler, 1.4.0 kurulum dosyasının içindekilerdir. Her bileşenin hakkı kendi sahiplerine aittir ve kendi lisansıyla dağıtılır.
 
 | Bileşen | Sürüm | Lisans | Kaynak |
 | --- | --- | --- | --- |
@@ -15,6 +15,9 @@ Toolbox aşağıdaki açık kaynak bileşenleri kullanır. Sürümler, 1.2.0 kur
 | Send2Trash | 2.2.0 | BSD-3-Clause | https://github.com/arsenetar/send2trash |
 | psutil | 7.2.2 | BSD-3-Clause | https://github.com/giampaolo/psutil |
 | typing_extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
+| PyAudioWPatch ve PortAudio | 0.2.12.9 | Apache-2.0 ve MIT | https://github.com/s0d3s/PyAudioWPatch |
+| PyWinRT (winrt-*) | 4.2.1 | MIT | https://github.com/pywinrt/pywinrt |
+| FFmpeg (Qt Multimedia ile gelir) | Qt 6.12.1 içindeki | LGPL-2.1 | https://ffmpeg.org |
 | Python | 3.11.9 | PSF-2.0 | https://www.python.org |
 | OpenSSL | 3 | Apache-2.0 | https://www.openssl.org |
 | PyInstaller (başlatıcı) | 6.22.3 | GPL-2.0, paketlenen programlar için istisnalı | https://pyinstaller.org |

@@ -21,17 +21,12 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
 )
 
+import dil
 import islem
 import pencereler as pen
+from dil import tr
 
-GUNLER = ["pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi", "pazar"]
-AYLAR = "Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara".split()
-KATLAR = str.maketrans("çğıöşüâîû", "cgiosuaiu")
-
-
-def sade(text: str) -> str:
-    """Türkçe harfleri sadeleştirir; harf sayısı değişmez."""
-    return text.replace("İ", "i").replace("I", "ı").lower().translate(KATLAR)
+AYLAR = tr("Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara").split()
 
 
 def save_json(path: Path, data) -> None:
@@ -56,55 +51,75 @@ def parse_reminder(text: str, now: datetime | None = None):
     """'20 dk sonra çay', 'yarın 09:30 toplantı', 'her gün 18:00 ilaç' → (zaman, metin, tekrar)."""
     now = now or datetime.now()
     left = text.strip()
+    z = dil.ZAMAN.get(dil.KOD, dil.ZAMAN["en"])
+    sec = dil.secenek
 
     def cut(match):
         nonlocal left
         left = left[: match.start()] + " " + left[match.end():]
 
     def find(pattern):
-        return re.search(pattern, sade(left))
+        return re.search(pattern, dil.sade(left))
 
+    amounts = {dil.sade(word): value for word, value in z["sayi"].items()}
+    units = {dil.sade(word): unit for unit in ("minutes", "hours", "days", "weeks") for word in z[unit]}
+    count = rf"\d+(?:[.,]\d+)?|(?:{sec(amounts)})\b"
+    before = sec(z["once"])
     span = timedelta()
     while True:
-        match = find(r"\b(\d+(?:[.,]\d+)?|yarim|bir)\s*(dakika|dk|saat|sa|gun|hafta)\b(?!\s*:)(\s*(sonraya|sonra))?")
+        # Sayı söylenmeden de olur: "через час".
+        match = find(
+            rf"\b(?:(?:{before})\s+)?({count})[\s-]*({sec(units)})\b(?!\s*:)(?:\s*(?:{sec(z['sonra'])})\b)?"
+        ) or find(rf"\b(?:{before})\s+()({sec(units)})\b(?!\s*:)") or find(rf"\b(?:{before})\s+(полчаса)()\b")
         if not match:
             break
-        raw = match.group(1)
-        amount = {"yarim": 0.5, "bir": 1.0}.get(raw) or float(raw.replace(",", "."))
-        unit = match.group(2)
-        key = "minutes" if unit in ("dakika", "dk") else "hours" if unit in ("saat", "sa") else "days"
-        span += timedelta(**{key: amount * (7 if unit == "hafta" else 1)})
+        raw = " ".join(match.group(1).split())
+        amount = amounts.get(raw) or (float(raw.replace(",", ".")) if raw else 1.0)
+        unit = units.get(match.group(2), "hours")
+        span += timedelta(**{unit: amount})
         cut(match)
 
     repeat = ""
-    match = find(r"\bher\s*(gun|sabah|aksam)\b")
     default_hour = 9
-    if match:
-        repeat = "gun"
-        default_hour = 19 if match.group(1) == "aksam" else 9
-        cut(match)
+    for words, hour in zip(z["her"], (9, 9, 19)):
+        match = find(rf"\b(?:{sec(words)})\b")
+        if match:
+            repeat, default_hour = "gun", hour
+            cut(match)
+            break
 
     day = None
     weekday = None
-    match = find(r"\b(bugun|yarin|" + "|".join(GUNLER) + r")(\s+gunu)?\b")
-    if match and not repeat:
-        word = match.group(1)
-        if word == "bugun":
-            day = now.date()
-        elif word == "yarin":
-            day = now.date() + timedelta(days=1)
-        else:
-            weekday = GUNLER.index(word)
-            day = now.date() + timedelta(days=(weekday - now.weekday()) % 7)
-        cut(match)
-    match = find(r"\b(sabah|ogle|aksam|gece)\b") if (day or repeat) else None
+    if not repeat:
+        tail = rf"(?:\s+(?:{sec(z['ek'])}))?\b"
+        lead = rf"(?:(?:{sec(z['on'])})\s+)?"
+        choices = [("bugun", z["bugun"]), ("yarin", z["yarin"]), *enumerate([w] for w in z["gunler"])]
+        hits = [(m.start(), key, m) for key, words in choices if (m := find(rf"\b{lead}(?:{sec(words)}){tail}"))]
+        if hits:
+            _start, key, match = min(hits, key=lambda hit: hit[0])
+            if key == "bugun":
+                day = now.date()
+            elif key == "yarin":
+                day = now.date() + timedelta(days=1)
+            else:
+                weekday = key
+                day = now.date() + timedelta(days=(weekday - now.weekday()) % 7)
+            cut(match)
+    parts = {dil.sade(word): hour for word, hour in z["ogun"].items()}
+    match = find(rf"\b({sec(parts)})\b") if (day or repeat) else None
     if match:
-        default_hour = {"sabah": 9, "ogle": 12, "aksam": 19, "gece": 22}[match.group(1)]
+        default_hour = parts[" ".join(match.group(1).split())]
 
     clock = None
-    match = find(r"\b(?:saat\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(\s*'?\s*(de|da|te|ta))?\b")
+    at = rf"(?:\b(?:{sec(z['saat'])})\s*)?"
+    match = find(at + r"\b(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?\s*(am|pm)\b") if dil.KOD == "en" else None
     if match:
-        clock = (int(match.group(1)), int(match.group(2)))
+        clock = (int(match.group(1)) % 12 + (12 if match.group(3) == "pm" else 0), int(match.group(2) or 0))
+    else:
+        match = find(at + r"\b([01]?\d|2[0-3])[:.]([0-5]\d)(\s*'?\s*(de|da|te|ta|uhr))?\b")
+        if match:
+            clock = (int(match.group(1)), int(match.group(2)))
+    if match:
         cut(match)
 
     if span:
@@ -117,24 +132,24 @@ def parse_reminder(text: str, now: datetime | None = None):
         when = datetime(base.year, base.month, base.day, hour, minute)
         if when <= now:
             if day == now.date() and weekday is None:
-                raise RuntimeError("Bu saat geçti. İleri bir saat yaz.")
+                raise RuntimeError(tr("Bu saat geçti. İleri bir saat yaz."))
             when += timedelta(days=7 if weekday is not None else 1)
     else:
-        raise RuntimeError("Zamanı anlayamadım. Örnek: 20 dk sonra çay  ya da  yarın 09:30 toplantı")
-    message = " ".join(left.split()).strip(" -,") or "Hatırlatma"
-    return when, message[:1].replace("i", "İ").upper() + message[1:], repeat
+        raise RuntimeError(tr("Zamanı anlayamadım. Örnek: 20 dk sonra çay  ya da  yarın 09:30 toplantı"))
+    message = " ".join(left.split()).strip(" -,") or tr("Hatırlatma")
+    return when, islem.transform(message[:1], "upper") + message[1:], repeat
 
 
 def when_text(stamp: float, repeat: str = "") -> str:
     when, today = datetime.fromtimestamp(stamp), datetime.now().date()
     clock = when.strftime("%H:%M")
     if repeat:
-        return f"Her gün {clock}"
+        return tr("Her gün {0}", clock)
     days = (when.date() - today).days
     if days == 0:
-        return f"Bugün {clock}"
+        return tr("Bugün {0}", clock)
     if days == 1:
-        return f"Yarın {clock}"
+        return tr("Yarın {0}", clock)
     return f"{when.day} {AYLAR[when.month - 1]} {clock}"
 
 
@@ -220,14 +235,14 @@ class ReminderPopup(pen.GlassDialog):
             area.top() + 14 - pen.MARGIN + (index % 4) * 164,
         )
         self.back.grab(self.geometry())
-        self.heading("Hatırlatıcı", item["metin"])
+        self.heading(tr("Hatırlatıcı"), item["metin"])
         self.box.addStretch(1)
 
         def snooze():
             self.snoozed.emit(item, 10)
             self.accept()
 
-        self.buttons(("10 dk ertele", snooze, False), ("Tamam", self.accept, True))
+        self.buttons((tr("10 dk ertele"), snooze, False), (tr("Tamam"), self.accept, True))
 
     def showEvent(self, event):
         # Üst sınıf pencereyi öne alıp klavyeyi kaptırırdı; burada yalnız gösterilir.
@@ -272,7 +287,7 @@ class NotePanel(Panel):
         self.notes = load_json(self.path, [])
         self.current = None
         self.undo = None
-        self.heading("Notlar")
+        self.heading(tr("Notlar"))
         row = QHBoxLayout()
         row.setSpacing(14)
         self.list = QListWidget()
@@ -284,7 +299,7 @@ class NotePanel(Panel):
         )
         self.list.currentItemChanged.connect(self._select)
         self.edit = QPlainTextEdit()
-        self.edit.setPlaceholderText("Yazmaya başla, kendiliğinden kaydedilir.")
+        self.edit.setPlaceholderText(tr("Yazmaya başla, kendiliğinden kaydedilir."))
         self.edit.textChanged.connect(self._typed)
         row.addWidget(self.list)
         row.addWidget(self.edit, 1)
@@ -293,7 +308,7 @@ class NotePanel(Panel):
         self.info.setObjectName("alt")
         self.box.addWidget(self.info)
         self.buttons(
-            ("Sil", self.delete, False), ("Yeni not", self.new, False), ("Kapat", self.close, True)
+            (tr("Sil"), self.delete, False), (tr("Yeni not"), self.new, False), (tr("Kapat"), self.close, True)
         )
         self.saver = QTimer(self, singleShot=True, interval=400, timeout=self.save)
         self._fill()
@@ -301,7 +316,7 @@ class NotePanel(Panel):
     @staticmethod
     def _title(note):
         first = next((line.strip() for line in note["metin"].splitlines() if line.strip()), "")
-        return first[:24] or "Boş not"
+        return first[:24] or tr("Boş not")
 
     def _fill(self, ident=None):
         self.list.blockSignals(True)
@@ -328,7 +343,7 @@ class NotePanel(Panel):
     def _status(self):
         if self.current:
             when = datetime.fromtimestamp(self.current["zaman"])
-            self.info.setText(f"Kaydedildi  ·  {when.day} {AYLAR[when.month - 1]} {when:%H:%M}")
+            self.info.setText(tr("Kaydedildi  ·  {0} {1} {2}", when.day, AYLAR[when.month - 1], f'{when:%H:%M}'))
         else:
             self.info.setText("")
 
@@ -349,7 +364,7 @@ class NotePanel(Panel):
         self.current["metin"] = text
         self.current["zaman"] = datetime.now().timestamp()
         self.list.currentItem().setText(self._title(self.current))
-        self.info.setText("Yazılıyor…")
+        self.info.setText(tr("Yazılıyor…"))
         self.saver.start()
 
     def save(self):
@@ -369,7 +384,7 @@ class NotePanel(Panel):
     def delete(self):
         if self.current and (
             not self.current["metin"].strip()
-            or pen.confirm("Not silinsin mi?", self._title(self.current), "Sil")
+            or pen.confirm(tr("Not silinsin mi?"), self._title(self.current), tr("Sil"))
         ):
             self.notes.remove(self.current)
             self._fill()
@@ -387,9 +402,9 @@ class ReminderPanel(Panel):
     def __init__(self, store: Reminders):
         super().__init__(440, 400, "#FFB020")
         self.store = store
-        self.heading("Hatırlatıcılar", "Ne zaman, ne: “20 dk sonra çay”, “yarın 09:30 toplantı”, “her gün 18:00 ilaç”")
+        self.heading(tr("Hatırlatıcılar"), tr("Ne zaman, ne: “20 dk sonra çay”, “yarın 09:30 toplantı”, “her gün 18:00 ilaç”"))
         self.edit = QLineEdit()
-        self.edit.setPlaceholderText("Hatırlatmamı istediğin şey…")
+        self.edit.setPlaceholderText(tr("Hatırlatmamı istediğin şey…"))
         self.edit.returnPressed.connect(self.add)
         self.box.addWidget(self.edit)
         self.info = QLabel("")
@@ -404,7 +419,7 @@ class ReminderPanel(Panel):
         )
         self.box.addWidget(self.list, 1)
         self.buttons(
-            ("Seçileni sil", self.delete, False), ("Kapat", self.close, False), ("Ekle", self.add, True)
+            (tr("Seçileni sil"), self.delete, False), (tr("Kapat"), self.close, False), (tr("Ekle"), self.add, True)
         )
         store.changed.connect(self.fill)
         self.fill()
@@ -436,7 +451,7 @@ class ReminderPanel(Panel):
             self.info.setText(str(exc))
             return
         self.edit.clear()
-        self.info.setText(f"Kuruldu: {when_text(item['zaman'], item['tekrar'])}")
+        self.info.setText(tr("Kuruldu: {0}", when_text(item['zaman'], item['tekrar'])))
 
     def delete(self):
         item = self.list.currentItem()

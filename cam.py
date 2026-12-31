@@ -6,8 +6,9 @@ import ctypes
 import math
 import os
 import threading
+from ctypes import wintypes
 
-from PIL import Image, ImageEnhance, ImageFilter, ImageGrab
+from PIL import Image, ImageEnhance, ImageFilter
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import (
     QBrush,
@@ -24,18 +25,20 @@ from PySide6.QtGui import (
     QTransform,
 )
 
+from dil import tr
+
 ICON_FONT = "Segoe Fluent Icons"
 TEXT_FONT = "Segoe UI Variable Text"
 
 # Ortak görünüm ayarları; toolbox.py açılışta doldurur.
-TEMALAR = {"oto": "Otomatik", "acik": "Açık", "koyu": "Koyu"}
+TEMALAR = {"oto": tr("Otomatik"), "acik": tr("Açık"), "koyu": tr("Koyu")}
 RENKLER = {
-    "yok": ("Renksiz", ""),
-    "mavi": ("Mavi", "#2F7BFF"),
-    "mor": ("Mor", "#8A4DFF"),
-    "pembe": ("Pembe", "#FF4F9A"),
-    "turuncu": ("Turuncu", "#FF8A2B"),
-    "yesil": ("Yeşil", "#1FB877"),
+    "yok": (tr("Renksiz"), ""),
+    "mavi": (tr("Mavi"), "#2F7BFF"),
+    "mor": (tr("Mor"), "#8A4DFF"),
+    "pembe": (tr("Pembe"), "#FF4F9A"),
+    "turuncu": (tr("Turuncu"), "#FF8A2B"),
+    "yesil": (tr("Yeşil"), "#1FB877"),
 }
 AYAR = {"tema": "oto", "renk": "yok", "buzlu": False, "gorunur": bool(os.environ.get("CAM_GORUNUR"))}
 
@@ -106,6 +109,40 @@ def _qimage(image: Image.Image) -> QImage:
     return q.copy()  # Kopya, Python belleği silinince de yaşar.
 
 
+_user, _gdi = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
+_user.GetDC.restype = _gdi.CreateCompatibleDC.restype = wintypes.HDC
+_user.GetDC.argtypes = [wintypes.HWND]
+_user.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+_gdi.CreateCompatibleDC.argtypes = _gdi.DeleteDC.argtypes = [wintypes.HDC]
+_gdi.CreateDIBSection.restype = _gdi.SelectObject.restype = wintypes.HANDLE
+_gdi.CreateDIBSection.argtypes = [wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.c_void_p, wintypes.HANDLE, wintypes.DWORD]
+_gdi.SelectObject.argtypes = [wintypes.HDC, wintypes.HANDLE]
+_gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+_gdi.BitBlt.argtypes = [wintypes.HDC, *[ctypes.c_int] * 4, wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD]
+
+
+def ekran_al(box) -> Image.Image:
+    """Ekranın yalnız istenen parçası (fiziksel piksel); bütün ekranı kopyalamaz."""
+    left, top, right, bottom = box
+    w, h = max(1, right - left), max(1, bottom - top)
+    screen, bits = _user.GetDC(None), ctypes.c_void_p()
+    dc = _gdi.CreateCompatibleDC(screen)
+    head = (ctypes.c_uint32 * 11)(40, w, (1 << 32) - h, 1 | 32 << 16)
+    bitmap = _gdi.CreateDIBSection(dc, head, 0, ctypes.byref(bits), None, 0)
+    old = _gdi.SelectObject(dc, bitmap) if bitmap else None
+    try:
+        if not bitmap or not _gdi.BitBlt(dc, 0, 0, w, h, screen, left, top, 0x00CC0020):
+            raise OSError("ekran alınamadı")
+        _gdi.GdiFlush()
+        return Image.frombytes("RGB", (w, h), ctypes.string_at(bits, w * h * 4), "raw", "BGRX")
+    finally:
+        if bitmap:
+            _gdi.SelectObject(dc, old)
+            _gdi.DeleteObject(bitmap)
+        _gdi.DeleteDC(dc)
+        _user.ReleaseDC(None, screen)
+
+
 class Backdrop:
     """Pencerenin arkasındaki ekran parçası: net kopya, buğulu kopya, parlaklık."""
 
@@ -140,6 +177,8 @@ class Backdrop:
     def stop(self) -> None:
         self._stop = True
         self._want.set()
+        if self._thread:
+            self._thread.join(0.5)
 
     def poll(self) -> bool:
         ready, self._ready = self._ready, None
@@ -182,7 +221,7 @@ class Backdrop:
             self._want.clear()
 
     def _make(self, box, size):
-        shot = ImageGrab.grab(box, all_screens=True)
+        shot = ekran_al(box)
         half = shot.resize((max(1, size[0] // 2), max(1, size[1] // 2)), Image.Resampling.BILINEAR, reducing_gap=1.0)
         key = (half.tobytes(), AYAR["buzlu"])
         # Arkası kıpırdamıyorsa çubuk daha seyrek bakar.
