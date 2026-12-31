@@ -78,6 +78,7 @@ class Islemler:
         self.kumanda = None
         self.last_dir = str(Path.home())
         self.pins = []
+        self.araclar_ = {}
         self.reminders = notlar.Reminders()
         self.note_panel = None
         self.reminder_panel = None
@@ -694,11 +695,26 @@ class Islemler:
         if pen.confirm(tr("Argus kurulu değil, kurulsun mu?"), sub, tr("Kur")) and not araclar.argus_install():
             webbrowser.open("https://github.com/Ray-lea/Argus/releases/latest")
 
+    def arac_ac(self, kind):
+        """Araç penceresi tek kopya açılır ve hiçbir şeyi bekletmez."""
+        window = self.araclar_.get(kind)
+        if window is None or not (window.isVisible() or (window.job is not None and window.job.isRunning())):
+            window = self.araclar_[kind] = kind()
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def araclari_kapat(self):
+        for window in self.araclar_.values():
+            window.close()
+            if window.job is not None:
+                window.job.wait(12000)
+
     def memory(self):
-        bellek.BellekPenceresi().exec()
+        self.arac_ac(bellek.BellekPenceresi)
 
     def disks(self):
-        disk.DiskPenceresi().exec()
+        self.arac_ac(disk.DiskPenceresi)
 
     def _empty(self):
         islem.empty_recycle()

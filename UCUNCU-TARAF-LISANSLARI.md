@@ -1,6 +1,6 @@
 # Üçüncü taraf lisansları
 
-Toolbox aşağıdaki açık kaynak bileşenleri kullanır. Sürümler, 1.4.0 kurulum dosyasının içindekilerdir. Her bileşenin hakkı kendi sahiplerine aittir ve kendi lisansıyla dağıtılır.
+Toolbox aşağıdaki açık kaynak bileşenleri kullanır. Sürümler, 1.4.1 kurulum dosyasının içindekilerdir. Her bileşenin hakkı kendi sahiplerine aittir ve kendi lisansıyla dağıtılır.
 
 | Bileşen | Sürüm | Lisans | Kaynak |
 | --- | --- | --- | --- |

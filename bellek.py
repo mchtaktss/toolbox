@@ -77,6 +77,17 @@ def _windows() -> dict[int, list[int]]:
     return found
 
 
+def _acik_yollar() -> set[str]:
+    """Şu an penceresi görünen programların yolları."""
+    out = set()
+    for pid in _windows():
+        try:
+            out.add(psutil.Process(pid).exe().lower())
+        except psutil.Error:
+            pass
+    return out
+
+
 def _title(path: str) -> str:
     """Programın kendi adı (chrome.exe yerine Google Chrome)."""
     plain = os.path.splitext(os.path.basename(path))[0]
@@ -139,13 +150,19 @@ def kapat(paths: list[str], bekle: float = 8) -> dict:
         if path in wanted:
             for hwnd in handles:
                 user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-    end = time.monotonic() + bekle
-    left = list(paths)
+    # Önce pencereler kapanır; tarayıcı gibi programların arka süreçleri biraz sonra biter.
+    end, left = time.monotonic() + bekle, set(wanted)
     while left and time.monotonic() < end:
-        time.sleep(0.4)
-        left = [p for p in left if _same_exe(p)]
-    time.sleep(0.6)
-    return dict(once=before, sonra=psutil.virtual_memory().available, kalan=[_title(p) for p in left])
+        time.sleep(0.25)
+        left &= _acik_yollar()
+    end, back = time.monotonic() + 3, [p for p in paths if p.lower() not in left]
+    while back and time.monotonic() < end:
+        back = [p for p in back if _same_exe(p)]
+        time.sleep(0.25)
+    return dict(
+        once=before, sonra=psutil.virtual_memory().available,
+        kalan=[_title(p) for p in paths if p.lower() in left], arkada=[_title(p) for p in back],
+    )
 
 
 def bosalt() -> dict:
@@ -155,16 +172,20 @@ def bosalt() -> dict:
     """
     before = psutil.virtual_memory().available
     skip = {os.getpid()}
-    try:
-        front = psutil.Process(_pid(user32.GetForegroundWindow())).exe()
-        if front.lower() != psutil.Process().exe().lower():
+    # Öndeki pencere Toolbox'ın kendisidir; korunacak olan onun hemen arkasındaki programdır.
+    for pid in _windows():
+        try:
+            front = psutil.Process(pid).exe()
+        except psutil.Error:
+            continue
+        if pid != os.getpid() and os.path.basename(front).lower() not in KABUK:
             skip.update(p.pid for p in _same_exe(front))
-    except (psutil.Error, ValueError):
-        pass
+            break
     count = 0
-    for process in psutil.process_iter(["memory_info"]):
+    for process in psutil.process_iter(["name", "memory_info"]):
         info = process.info["memory_info"]
-        if process.pid in skip or info is None or info.rss < 15 * MB:
+        # Başlat çubuğu ve gezgin boşaltılırsa masaüstü birkaç saniye takılır.
+        if process.pid in skip or info is None or info.rss < 15 * MB or (process.info["name"] or "").lower() in KABUK:
             continue
         handle = kernel32.OpenProcess(0x0100 | 0x1000, False, process.pid)
         if handle:
@@ -225,7 +246,7 @@ class _Satir(QStyledItemDelegate):
 
 class BellekPenceresi(pen.GlassDialog):
     def __init__(self):
-        super().__init__(480, 430, accent=RENK)
+        super().__init__(480, 430, accent=RENK, ustte=False)  # Programların "kaydedilsin mi?" sorusunu örtmesin.
         self.job = None
         self.heading(tr("RAM boşalt"))
         self.durum = QLabel()
@@ -248,11 +269,14 @@ class BellekPenceresi(pen.GlassDialog):
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.liste.itemClicked.connect(self._isaretle)
         self.box.addWidget(self.liste, 1)
-        self.buttons((tr("Kapat"), self.reject, False), (tr("Seçilenleri kapat"), self.sec_kapat, False), (tr("RAM'i boşalt"), self.temizle, True))
+        _kapat, *self.islemler = self.buttons((tr("Kapat"), self.reject, False), (tr("Seçilenleri kapat"), self.sec_kapat, False), (tr("RAM'i boşalt"), self.temizle, True))
         self.saat = QTimer(self, interval=1500, timeout=self.olc)
-        self.saat.start()
         self.olc()
         self.yenile()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.saat.start()
 
     def olc(self):
         ram = psutil.virtual_memory()
@@ -270,24 +294,35 @@ class BellekPenceresi(pen.GlassDialog):
         def bitti(result, error):
             self.job.wait()
             self.job = None
+            for button in self.islemler:
+                button.setEnabled(True)
             self.olc()
             self.bilgi.setText(error) if error else sonra(result)
 
+        # İş sürerken düğmeler sönük durur; basıp yanıt alamamak "dondu" sanılıyordu.
+        for button in self.islemler:
+            button.setEnabled(False)
         self.job = _Is(fn)
-        self.job.done.connect(bitti)
+        self.job.done.connect(bitti, Qt.ConnectionType.QueuedConnection)
         self.job.start()
 
     def yenile(self):
         self._calis(uygulamalar, self._doldur)
 
     def _doldur(self, apps):
+        marked = {
+            self.liste.item(i).data(Qt.ItemDataRole.UserRole)["yol"]
+            for i in range(self.liste.count()) if self.liste.item(i).checkState() == Qt.CheckState.Checked
+        }
+        place = self.liste.verticalScrollBar().value()
         self.liste.clear()
         for app in apps:
             item = QListWidgetItem()
             item.setFlags(Qt.ItemFlag.ItemIsEnabled)
             item.setData(Qt.ItemDataRole.UserRole, app)
-            item.setCheckState(Qt.CheckState.Unchecked)
+            item.setCheckState(Qt.CheckState.Checked if app["yol"] in marked else Qt.CheckState.Unchecked)
             self.liste.addItem(item)
+        self.liste.verticalScrollBar().setValue(place)
 
     @staticmethod
     def _fark(result) -> str:
@@ -310,13 +345,17 @@ class BellekPenceresi(pen.GlassDialog):
             self.bilgi.setText(tr("Önce listeden kapatmak istediğin programı işaretle."))
             return
         names = ", ".join(a["ad"] for a in apps)
-        if not pen.confirm(tr("Programlar kapatılsın mı?"), tr("{0}\nKaydetmediğin iş varsa önce kaydet.", names), tr("Kapat")):
+        if not pen.confirm(tr("Programlar kapatılsın mı?"), tr("{0}\nKaydetmediğin iş varsa önce kaydet.", names), tr("Kapat"), sahip=self):
             return
 
         def bitti(result):
-            text = self._fark(result)
+            text = tr("{0} kapatıldı.", names)
+            if result["sonra"] - result["once"] >= 50 * MB:
+                text += " " + self._fark(result)
             if result["kalan"]:
                 text = tr("{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.", ', '.join(result['kalan']))
+            elif result["arkada"]:
+                text = tr("{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.", ", ".join(result["arkada"]))
             self.bilgi.setText(text)
             self.yenile()
 
@@ -324,9 +363,6 @@ class BellekPenceresi(pen.GlassDialog):
         self._calis(lambda: kapat([a["yol"] for a in apps]), bitti)
 
     def done(self, code):
-        # Süren iş bitmeden pencere silinirse Qt uygulamayı kapatır.
+        # Süren iş arkada biter; pencereyi o zamana dek Islemler.arac_ac tutar.
         self.saat.stop()
-        self.hide()
-        if self.job is not None:
-            self.job.wait()
         super().done(code)

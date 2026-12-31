@@ -656,5 +656,7 @@
  "Ada: aç / kapat": "Ada : activer / désactiver",
  "Başlat çubuğu: Orijinal / Ada": "Barre des tâches : d'origine / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Active ou non encoche, dock et cartes.",
- "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Alterne entre Windows et Ada. Rappuyez pour revenir."
+ "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Alterne entre Windows et Ada. Rappuyez pour revenir.",
+ "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "La fenêtre de {0} est fermée, mais il tourne encore en arrière-plan.",
+ "{0} kapatıldı.": "{0} fermé."
 }

@@ -198,7 +198,7 @@ class _Satir(QStyledItemDelegate):
 
 class DiskPenceresi(pen.GlassDialog):
     def __init__(self):
-        super().__init__(600, 560, accent=RENK)
+        super().__init__(600, 560, accent=RENK, ustte=False)
         self.scan = None
         self.drive = None
         self.found = {}  # Bitmiş taramalar: sürücü harfi -> sonuç.

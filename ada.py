@@ -349,7 +349,7 @@ class Centik(Yuzey):
             elif now - self.girdi > 0.16 and self.gel.x > 0.8:
                 self.girdi = 0.0
                 self.ac()
-        elif inside or self.kayan or self.suruklenen or QApplication.activePopupWidget() or QApplication.activeModalWidget():
+        elif inside or self.kayan or self.suruklenen or QApplication.activePopupWidget():
             self.cikti = 0.0
         elif not self.cikti:
             self.cikti = now

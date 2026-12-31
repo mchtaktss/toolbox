@@ -46,7 +46,9 @@ def style(dark: bool, accent: str) -> str:
         border-radius: 15px; padding: 6px 18px; min-height: 16px;
     }}
     QPushButton:hover {{ background: rgba({ink},0.22); }}
+    QPushButton:disabled {{ background: rgba({ink},0.05); color: rgba({ink},0.35); }}
     QPushButton[ana="true"] {{ background: {accent}; border-color: rgba(255,255,255,0.35); color: white; font-weight: 600; }}
+    QPushButton[ana="true"]:disabled {{ background: rgba({ink},0.10); color: rgba({ink},0.45); }}
     QListWidget {{ background: transparent; border: none; outline: 0; }}
     QScrollBar:vertical {{ width: 7px; background: transparent; }}
     QScrollBar::handle:vertical {{ background: rgba({ink},0.28); border-radius: 3px; min-height: 26px; }}
@@ -62,14 +64,14 @@ def active_area() -> QRect:
 class GlassDialog(QDialog):
     """Çerçevesiz, sürüklenebilir, ekranın ortasında açılan cam pencere."""
 
-    def __init__(self, width: int, height: int, accent="#3D8BFF", lift=0):
-        super().__init__(None)
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool
-            | Qt.WindowType.NoDropShadowWindowHint
-        )
+    def __init__(self, width: int, height: int, accent="#3D8BFF", lift=0, sahip=None, ustte=True):
+        """sahip: soruyu soran pencere. Windows sahipli pencereyi hep sahibinin önünde tutar."""
+        if sahip is None:
+            front = QApplication.activeWindow()
+            sahip = front if isinstance(front, GlassDialog) and front.isVisible() else None
+        super().__init__(sahip)
+        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool | Qt.WindowType.NoDropShadowWindowHint
+        self.setWindowFlags(flags | Qt.WindowType.WindowStaysOnTopHint if ustte else flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFixedSize(width + 2 * MARGIN, height + 2 * MARGIN)
         self.move(active_area().center() - QPoint(self.width() // 2, self.height() // 2 + lift))
@@ -83,6 +85,21 @@ class GlassDialog(QDialog):
         self.box.setContentsMargins(MARGIN + 22, MARGIN + 18, MARGIN + 22, MARGIN + 18)
         self.box.setSpacing(12)
         self._grab = None
+
+    def exec(self):
+        """Yalnız sahibini bekletir; Toolbox ve Ada çalışmayı sürdürür."""
+        for other in QApplication.topLevelWidgets():
+            if isinstance(other, GlassDialog) and other is not self and other.isVisible() and other.isModal() and not other.isAncestorOf(self) and other is not self.parent():
+                # Yanıt bekleyen bir soru varken ikincisi açılmaz, bekleyen öne gelir.
+                other.raise_()
+                other.activateWindow()
+                return QDialog.DialogCode.Rejected
+        self.setWindowModality(Qt.WindowModality.WindowModal)
+        try:
+            return super().exec()
+        finally:
+            if self.parent() is not None:
+                self.deleteLater()
 
     def retheme(self):
         """Tema seçimini uygular; ayar değişince açık pencereler için de çağrılır."""
@@ -126,7 +143,7 @@ class GlassDialog(QDialog):
 
     def buttons(self, *items):
         """items: (yazı, işlev, ana mı)"""
-        row = QHBoxLayout()
+        row, made = QHBoxLayout(), []
         row.addStretch(1)
         for text, action, main in items:
             button = QPushButton(text.replace("\u00ad", ""))
@@ -136,7 +153,9 @@ class GlassDialog(QDialog):
             button.setDefault(bool(main))
             button.clicked.connect(lambda _c=False, a=action: a())
             row.addWidget(button)
+            made.append(button)
         self.box.addLayout(row)
+        return made
 
 
 def ask_text(title, sub="", text="", placeholder="", secret=False):
@@ -179,9 +198,9 @@ def ask_long(title, sub=""):
     return edit.toPlainText() if d.exec() == QDialog.DialogCode.Accepted else None
 
 
-def choose(title, sub, *options):
+def choose(title, sub, *options, sahip=None):
     """Seçilen düğmenin yazısını, vazgeçilirse None döndürür."""
-    d = GlassDialog(430, 134 + 18 * sub.count("\n") + 18 * (len(sub) // 62))
+    d = GlassDialog(430, 134 + 18 * sub.count("\n") + 18 * (len(sub) // 62), sahip=sahip)
     d.heading(title, sub)
     d.box.addStretch(1)
     picked = []
@@ -216,8 +235,8 @@ def pick(title, sub, options, current=0):
     return box.currentRow() if d.exec() == QDialog.DialogCode.Accepted else None
 
 
-def confirm(title, sub, yes=tr("Evet")) -> bool:
-    return choose(title, sub, yes) == yes
+def confirm(title, sub, yes=tr("Evet"), sahip=None) -> bool:
+    return choose(title, sub, yes, sahip=sahip) == yes
 
 
 def show_text(title, text):

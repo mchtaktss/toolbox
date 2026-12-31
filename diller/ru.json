@@ -656,5 +656,7 @@
  "Ada: aç / kapat": "Ada: вкл. / выкл.",
  "Başlat çubuğu: Orijinal / Ada": "Панель задач: обычная / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Включает или выключает вырез, док и карточки.",
- "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Меняет панель Windows на Ada и обратно."
+ "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Меняет панель Windows на Ada и обратно.",
+ "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "Окно {0} закрыто, но программа работает в фоне.",
+ "{0} kapatıldı.": "Закрыто: {0}."
 }

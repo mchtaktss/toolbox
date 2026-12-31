@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 1.4.1 (31.12.2026)
+
+- **RAM boşalt:** onay penceresi arkada kalıp Toolbox'ı ve Ada'yı kilitleyebiliyordu; artık hep önde açılır
+- RAM ve disk pencereleri açıkken Toolbox ve Ada kullanılmaya devam eder
+- İş sürerken düğmeler sönük durur, işaretlediğin programlar yenilemede silinmez
+- RAM boşaltılırken önündeki program ve Windows masaüstü yavaşlatılmaz
+
 ## 1.4.0 (31.12.2026)
 
 **Ekran kaydı**

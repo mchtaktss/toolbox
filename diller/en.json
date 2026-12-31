@@ -656,5 +656,7 @@
  "Ada: aç / kapat": "Ada: on / off",
  "Başlat çubuğu: Orijinal / Ada": "Taskbar: Original / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Turns the notch, dock and cards on or off.",
- "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Switches between Windows and Ada. Press again to go back."
+ "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Switches between Windows and Ada. Press again to go back.",
+ "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "The {0} window closed, but it keeps running in the background.",
+ "{0} kapatıldı.": "{0} closed."
 }

@@ -656,5 +656,7 @@
  "Ada: aç / kapat": "Ada: an / aus",
  "Başlat çubuğu: Orijinal / Ada": "Taskleiste: Original / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Schaltet Notch, Dock und Karten an oder aus.",
- "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Wechselt zwischen Windows und Ada. Erneut: zurück."
+ "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Wechselt zwischen Windows und Ada. Erneut: zurück.",
+ "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "Das Fenster von {0} ist zu, das Programm läuft aber im Hintergrund weiter.",
+ "{0} kapatıldı.": "{0} geschlossen."
 }

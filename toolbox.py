@@ -72,7 +72,7 @@ def log(message: str) -> None:
 
 
 KURULU = bool(getattr(sys, "frozen", False))
-SURUM = "1.4.0"
+SURUM = "1.4.1"
 
 
 def pythonw_path() -> str:
@@ -878,6 +878,7 @@ class Cubuk(QWidget):
             if self.isler.kayit is not None:
                 self.isler.kayit.dur_ve_bekle()
             self.ada.kapat()
+            self.isler.araclari_kapat()
         except Exception as exc:  # Ada'daki bir aksaklık kapanmayı engellemesin.
             log(f"Ada kapanırken: {exc!r}")
             dok.baslat_geri()
