@@ -72,7 +72,7 @@ def log(message: str) -> None:
 
 
 KURULU = bool(getattr(sys, "frozen", False))
-SURUM = "1.4.1"
+SURUM = "1.4.2"
 
 
 def pythonw_path() -> str:

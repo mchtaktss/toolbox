@@ -86,8 +86,6 @@
  "Boşaltılıyor…": "Очистка…",
  "Önce listeden kapatmak istediğin programı işaretle.": "Сначала отметьте программу, которую нужно закрыть.",
  "Programlar kapatılsın mı?": "Закрыть программы?",
- "{0}\nKaydetmediğin iş varsa önce kaydet.": "{0}\nСначала сохраните свою работу.",
- "{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.": "{0}: не закрыто; возможно, спрашивает о сохранении или работает в фоне.",
  "Kapatılıyor…": "Закрытие…",
  "Çıkarılabilir": "Съёмный",
  "Yerel disk": "Локальный диск",
@@ -657,6 +655,7 @@
  "Başlat çubuğu: Orijinal / Ada": "Панель задач: обычная / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Включает или выключает вырез, док и карточки.",
  "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Меняет панель Windows на Ada и обратно.",
- "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "Окно {0} закрыто, но программа работает в фоне.",
- "{0} kapatıldı.": "Закрыто: {0}."
+ "{0} kapatıldı.": "Закрыто: {0}.",
+ "{0} kapatılamadı; yönetici olarak açılmış olabilir.": "Не удалось закрыть {0}; возможно, запущено от администратора.",
+ "{0}\nKapanmayan zorla kapatılır, kaydedilmemiş iş kaybolur.": "{0}\nНезакрытое завершится принудительно, несохранённое пропадёт."
 }

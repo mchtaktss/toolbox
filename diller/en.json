@@ -86,8 +86,6 @@
  "Boşaltılıyor…": "Freeing…",
  "Önce listeden kapatmak istediğin programı işaretle.": "First tick the app you want to close.",
  "Programlar kapatılsın mı?": "Close these apps?",
- "{0}\nKaydetmediğin iş varsa önce kaydet.": "{0}\nSave any unsaved work first.",
- "{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.": "{0} did not close; it may be asking to save or running in the background.",
  "Kapatılıyor…": "Closing…",
  "Çıkarılabilir": "Removable",
  "Yerel disk": "Local disk",
@@ -657,6 +655,7 @@
  "Başlat çubuğu: Orijinal / Ada": "Taskbar: Original / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Turns the notch, dock and cards on or off.",
  "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Switches between Windows and Ada. Press again to go back.",
- "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "The {0} window closed, but it keeps running in the background.",
- "{0} kapatıldı.": "{0} closed."
+ "{0} kapatıldı.": "{0} closed.",
+ "{0} kapatılamadı; yönetici olarak açılmış olabilir.": "{0} could not be closed; it may be running as administrator.",
+ "{0}\nKapanmayan zorla kapatılır, kaydedilmemiş iş kaybolur.": "{0}\nWhatever stays open is force-closed; unsaved work is lost."
 }

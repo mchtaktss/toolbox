@@ -10,7 +10,7 @@ from ctypes import wintypes
 import psutil
 from PySide6.QtCore import QRectF, QSize, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
-from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QProgressBar, QStyledItemDelegate
+from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QProgressBar, QStyle, QStyledItemDelegate
 
 import cam
 import dil
@@ -77,17 +77,6 @@ def _windows() -> dict[int, list[int]]:
     return found
 
 
-def _acik_yollar() -> set[str]:
-    """Şu an penceresi görünen programların yolları."""
-    out = set()
-    for pid in _windows():
-        try:
-            out.add(psutil.Process(pid).exe().lower())
-        except psutil.Error:
-            pass
-    return out
-
-
 def _title(path: str) -> str:
     """Programın kendi adı (chrome.exe yerine Google Chrome)."""
     plain = os.path.splitext(os.path.basename(path))[0]
@@ -138,10 +127,10 @@ def uygulamalar() -> list[dict]:
     return sorted(out, key=lambda a: -a["bellek"])
 
 
-def kapat(paths: list[str], bekle: float = 8) -> dict:
-    """Pencerelere normal kapanma isteği gönderir; zorla sonlandırmaz, iş kaybolmaz."""
+def kapat(paths: list[str], bekle: float = 4) -> dict:
+    """Önce normal kapanma isteği gönderir; süre bitince açık kalanı zorla sonlandırır."""
     before = psutil.virtual_memory().available
-    wanted = {p.lower() for p in paths}
+    wanted = {p.lower() for p in paths if os.path.basename(p).lower() not in KABUK}
     for pid, handles in _windows().items():
         try:
             path = psutil.Process(pid).exe().lower()
@@ -150,19 +139,19 @@ def kapat(paths: list[str], bekle: float = 8) -> dict:
         if path in wanted:
             for hwnd in handles:
                 user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
-    # Önce pencereler kapanır; tarayıcı gibi programların arka süreçleri biraz sonra biter.
-    end, left = time.monotonic() + bekle, set(wanted)
+    left, end = [p for p in paths if p.lower() in wanted], time.monotonic() + bekle
     while left and time.monotonic() < end:
         time.sleep(0.25)
-        left &= _acik_yollar()
-    end, back = time.monotonic() + 3, [p for p in paths if p.lower() not in left]
-    while back and time.monotonic() < end:
-        back = [p for p in back if _same_exe(p)]
-        time.sleep(0.25)
-    return dict(
-        once=before, sonra=psutil.virtual_memory().available,
-        kalan=[_title(p) for p in paths if p.lower() in left], arkada=[_title(p) for p in back],
-    )
+        left = [p for p in left if _same_exe(p)]
+    forced = [process for path in left for process in _same_exe(path) if process.pid != os.getpid()]
+    for process in forced:
+        try:
+            process.kill()
+        except psutil.Error:
+            pass  # Yönetici olarak açılmış program; aşağıda bildirilir.
+    psutil.wait_procs(forced, timeout=3)
+    time.sleep(0.3)
+    return dict(once=before, sonra=psutil.virtual_memory().available, kalan=[_title(p) for p in left if _same_exe(p)])
 
 
 def bosalt() -> dict:
@@ -222,20 +211,22 @@ class _Satir(QStyledItemDelegate):
 
     def paint(self, p, option, index):
         app = index.data(Qt.ItemDataRole.UserRole)
-        on = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
+        # Qt burada sayı verir; doğrudan CheckState ile karşılaştırılınca hep "seçili değil" çıkıyordu.
+        on = Qt.CheckState(index.data(Qt.ItemDataRole.CheckStateRole)) == Qt.CheckState.Checked
+        over = bool(option.state & QStyle.StateFlag.State_MouseOver)
         r = QRectF(option.rect).adjusted(2, 2, -8, -2)
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if on:
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(cam.with_alpha(QColor(RENK), 0.28))
+        if on or over:
+            p.setPen(QPen(QColor(RENK), 1.6) if on else Qt.PenStyle.NoPen)
+            p.setBrush(cam.with_alpha(QColor(RENK), 0.38) if on else cam.with_alpha(self.ink, 0.08))
             p.drawRoundedRect(r, 11, 11)
-        dot = QRectF(r.x() + 10, r.center().y() - 8, 16, 16)
+        dot = QRectF(r.x() + 9, r.center().y() - 10, 20, 20)
         p.setPen(QPen(QColor(RENK) if on else cam.with_alpha(self.ink, 0.45), 1.5))
         p.setBrush(QColor(RENK) if on else Qt.BrushStyle.NoBrush)
         p.drawEllipse(dot)
         if on:
-            cam.draw_icon(p, dot.center().x(), dot.center().y(), "\ue73e", 10, QColor("white"))
+            cam.draw_icon(p, dot.center().x(), dot.center().y(), "\ue73e", 13, QColor("white"))
         p.setPen(self.ink)
         p.setFont(cam.text_font(13.5, QFont.Weight.DemiBold))
         name = p.fontMetrics().elidedText(app["ad"], Qt.TextElideMode.ElideRight, int(r.width() - 130))
@@ -267,6 +258,8 @@ class BellekPenceresi(pen.GlassDialog):
         self.liste = QListWidget()
         self.liste.setItemDelegate(_Satir(self.dark))
         self.liste.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.liste.setMouseTracking(True)
+        self.liste.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
         self.liste.itemClicked.connect(self._isaretle)
         self.box.addWidget(self.liste, 1)
         _kapat, *self.islemler = self.buttons((tr("Kapat"), self.reject, False), (tr("Seçilenleri kapat"), self.sec_kapat, False), (tr("RAM'i boşalt"), self.temizle, True))
@@ -286,6 +279,16 @@ class BellekPenceresi(pen.GlassDialog):
     def _isaretle(self, item):
         on = item.checkState() == Qt.CheckState.Checked
         item.setCheckState(Qt.CheckState.Unchecked if on else Qt.CheckState.Checked)
+        self._say()
+
+    def _secilen(self) -> list[dict]:
+        items = [self.liste.item(i) for i in range(self.liste.count())]
+        return [i.data(Qt.ItemDataRole.UserRole) for i in items if i.checkState() == Qt.CheckState.Checked]
+
+    def _say(self):
+        """Kaç programın seçili olduğu düğmede yazar."""
+        count = len(self._secilen())
+        self.islemler[0].setText(tr("Seçilenleri kapat") + (f" ({count})" if count else ""))
 
     def _calis(self, fn, sonra):
         if self.job is not None:
@@ -310,10 +313,7 @@ class BellekPenceresi(pen.GlassDialog):
         self._calis(uygulamalar, self._doldur)
 
     def _doldur(self, apps):
-        marked = {
-            self.liste.item(i).data(Qt.ItemDataRole.UserRole)["yol"]
-            for i in range(self.liste.count()) if self.liste.item(i).checkState() == Qt.CheckState.Checked
-        }
+        marked = {app["yol"] for app in self._secilen()}
         place = self.liste.verticalScrollBar().value()
         self.liste.clear()
         for app in apps:
@@ -323,6 +323,7 @@ class BellekPenceresi(pen.GlassDialog):
             item.setCheckState(Qt.CheckState.Checked if app["yol"] in marked else Qt.CheckState.Unchecked)
             self.liste.addItem(item)
         self.liste.verticalScrollBar().setValue(place)
+        self._say()
 
     @staticmethod
     def _fark(result) -> str:
@@ -337,15 +338,14 @@ class BellekPenceresi(pen.GlassDialog):
             self._calis(bosalt, lambda r: (self.bilgi.setText(self._fark(r)), self.yenile()))
 
     def sec_kapat(self):
-        items = [self.liste.item(i) for i in range(self.liste.count())]
-        apps = [i.data(Qt.ItemDataRole.UserRole) for i in items if i.checkState() == Qt.CheckState.Checked]
+        apps = self._secilen()
         if self.job is not None:
             return
         if not apps:
             self.bilgi.setText(tr("Önce listeden kapatmak istediğin programı işaretle."))
             return
         names = ", ".join(a["ad"] for a in apps)
-        if not pen.confirm(tr("Programlar kapatılsın mı?"), tr("{0}\nKaydetmediğin iş varsa önce kaydet.", names), tr("Kapat"), sahip=self):
+        if not pen.confirm(tr("Programlar kapatılsın mı?"), tr("{0}\nKapanmayan zorla kapatılır, kaydedilmemiş iş kaybolur.", names), tr("Kapat"), sahip=self):
             return
 
         def bitti(result):
@@ -353,9 +353,7 @@ class BellekPenceresi(pen.GlassDialog):
             if result["sonra"] - result["once"] >= 50 * MB:
                 text += " " + self._fark(result)
             if result["kalan"]:
-                text = tr("{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.", ', '.join(result['kalan']))
-            elif result["arkada"]:
-                text = tr("{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.", ", ".join(result["arkada"]))
+                text = tr("{0} kapatılamadı; yönetici olarak açılmış olabilir.", ", ".join(result["kalan"]))
             self.bilgi.setText(text)
             self.yenile()
 

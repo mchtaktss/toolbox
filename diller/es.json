@@ -86,8 +86,6 @@
  "Boşaltılıyor…": "Liberando…",
  "Önce listeden kapatmak istediğin programı işaretle.": "Marca primero la app que quieras cerrar.",
  "Programlar kapatılsın mı?": "¿Cerrar estas apps?",
- "{0}\nKaydetmediğin iş varsa önce kaydet.": "{0}\nGuarda antes tu trabajo.",
- "{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.": "{0} no se cerró; quizá pide guardar o sigue en segundo plano.",
  "Kapatılıyor…": "Cerrando…",
  "Çıkarılabilir": "Extraíble",
  "Yerel disk": "Disco local",
@@ -657,6 +655,7 @@
  "Başlat çubuğu: Orijinal / Ada": "Barra de tareas: original / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Activa o quita la muesca, el dock y las tarjetas.",
  "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Alterna entre Windows y Ada. Pulsa otra vez para volver.",
- "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "La ventana de {0} se cerró, pero sigue en segundo plano.",
- "{0} kapatıldı.": "{0}: cerrado."
+ "{0} kapatıldı.": "{0}: cerrado.",
+ "{0} kapatılamadı; yönetici olarak açılmış olabilir.": "No se pudo cerrar {0}; quizá se ejecuta como administrador.",
+ "{0}\nKapanmayan zorla kapatılır, kaydedilmemiş iş kaybolur.": "{0}\nLo que siga abierto se cierra a la fuerza; se pierde lo no guardado."
 }

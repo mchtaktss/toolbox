@@ -1,5 +1,10 @@
 # Sürüm notları
 
+## 1.4.2 (31.12.2026)
+
+- **RAM boşalt:** seçilen programlar yeşil çerçeve ve onay işaretiyle belli olur, kaç tane seçildiği düğmede yazar (seçim önceden ekranda görünmüyordu)
+- **Seçilenleri kapat:** normal yoldan 4 saniyede kapanmayan program zorla kapatılır; onay penceresi bunu önceden söyler
+
 ## 1.4.1 (31.12.2026)
 
 - **RAM boşalt:** onay penceresi arkada kalıp Toolbox'ı ve Ada'yı kilitleyebiliyordu; artık hep önde açılır

@@ -1,11 +1,11 @@
 VSVersionInfo(
-  ffi=FixedFileInfo(filevers=(1, 4, 1, 0), prodvers=(1, 4, 1, 0)),
+  ffi=FixedFileInfo(filevers=(1, 4, 2, 0), prodvers=(1, 4, 2, 0)),
   kids=[
     StringFileInfo([StringTable('041F04B0', [
       StringStruct('FileDescription', 'Toolbox'),
       StringStruct('ProductName', 'Toolbox'),
-      StringStruct('FileVersion', '1.4.1'),
-      StringStruct('ProductVersion', '1.4.1'),
+      StringStruct('FileVersion', '1.4.2'),
+      StringStruct('ProductVersion', '1.4.2'),
       StringStruct('OriginalFilename', 'Toolbox.exe')])]),
     VarFileInfo([VarStruct('Translation', [1055, 1200])])
   ]

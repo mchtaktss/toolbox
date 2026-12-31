@@ -86,8 +86,6 @@
  "Boşaltılıyor…": "Wird freigegeben…",
  "Önce listeden kapatmak istediğin programı işaretle.": "Markiere zuerst das Programm, das geschlossen werden soll.",
  "Programlar kapatılsın mı?": "Programme schließen?",
- "{0}\nKaydetmediğin iş varsa önce kaydet.": "{0}\nSpeichere vorher deine Arbeit.",
- "{0} kapanmadı; kaydetme sorusu açmış ya da arka planda çalışıyor olabilir.": "{0} wurde nicht geschlossen; evtl. fragt es nach dem Speichern oder läuft im Hintergrund.",
  "Kapatılıyor…": "Wird geschlossen…",
  "Çıkarılabilir": "Wechseldatenträger",
  "Yerel disk": "Lokaler Datenträger",
@@ -657,6 +655,7 @@
  "Başlat çubuğu: Orijinal / Ada": "Taskleiste: Original / Ada",
  "Üstteki çentiği, alt çubuğu ve kartları açar ya da kapatır.": "Schaltet Notch, Dock und Karten an oder aus.",
  "Windows'unki ile Ada'nınki arasında geçer. Yine bas, eskiye döner.": "Wechselt zwischen Windows und Ada. Erneut: zurück.",
- "{0} penceresi kapandı ama arka planda çalışmayı sürdürüyor.": "Das Fenster von {0} ist zu, das Programm läuft aber im Hintergrund weiter.",
- "{0} kapatıldı.": "{0} geschlossen."
+ "{0} kapatıldı.": "{0} geschlossen.",
+ "{0} kapatılamadı; yönetici olarak açılmış olabilir.": "{0} ließ sich nicht schließen; es läuft vielleicht als Administrator.",
+ "{0}\nKapanmayan zorla kapatılır, kaydedilmemiş iş kaybolur.": "{0}\nWas offen bleibt, wird erzwungen beendet; Ungespeichertes geht verloren."
 }
