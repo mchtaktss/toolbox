@@ -1,4 +1,4 @@
-﻿#define Surum "1.1.0"
+﻿#define Surum "1.2.0"
 
 [Setup]
 AppId={{6B0E8B1C-6F0B-4E0B-9C1B-54A5B2D0F7C1}
@@ -35,6 +35,8 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\dist\Toolbox\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\UCUNCU-TARAF-LISANSLARI.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Toolbox"; Filename: "{app}\Toolbox.exe"

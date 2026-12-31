@@ -29,7 +29,9 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 import araclar
+import bellek
 import cam
+import disk
 import islem
 import pencereler as pen
 from eylemler import Bolum, Eylem, Islemler
@@ -62,7 +64,7 @@ def log(message: str) -> None:
 
 
 KURULU = bool(getattr(sys, "frozen", False))
-SURUM = "1.1.0"
+SURUM = "1.2.0"
 
 
 def pythonw_path() -> str:
@@ -871,6 +873,9 @@ def self_check(report: str) -> int:
             ("qr", lambda: islem.qr_png("toolbox", Path(folder) / "qr.png")),
             ("ocr", lambda: araclar.images_text([source])["text"].index("123")),
             ("durum", araclar.live_stats),
+            ("ag", lambda: islem.network_info()["text"].index("MAC")),
+            ("ram", bellek.uygulamalar),
+            ("disk", lambda: disk.suruculer()[0]),
             ("simge", lambda: Path(icon_path()).stat()),
         ]
         for name, step in steps:

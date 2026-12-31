@@ -6,11 +6,10 @@ import csv
 import ctypes
 import hashlib
 import io
+import json
 import os
 import re
-import shutil
 import socket
-import string
 import subprocess
 import zipfile
 from datetime import datetime
@@ -905,32 +904,63 @@ def qr_png(text: str, dest: Path):
     return ok([dest])
 
 
-def disk_text() -> str:
-    lines = []
-    for letter in string.ascii_uppercase:
-        root = Path(f"{letter}:/")
-        if not root.exists():
-            continue
-        try:
-            usage = shutil.disk_usage(root)
-        except OSError:
-            continue
-        lines.append(f"{letter}:   boş {fmt_size(usage.free)}  /  {fmt_size(usage.total)}")
-    return "\n".join(lines) or "Sürücü bulunamadı."
+NETWORK = r"""
+$ErrorActionPreference = 'Stop'
+$ayar = @{}
+Get-CimInstance Win32_NetworkAdapterConfiguration | ForEach-Object { $ayar[[int]$_.Index] = $_ }
+$liste = Get-CimInstance Win32_NetworkAdapter | Where-Object { $_.NetConnectionID -or $ayar[[int]$_.Index].IPEnabled } | ForEach-Object {
+  $c = $ayar[[int]$_.Index]
+  $kira = if ($c.DHCPLeaseExpires) { $c.DHCPLeaseExpires.ToString('dd.MM.yyyy HH:mm') } else { '' }
+  [pscustomobject]@{
+    ad = "$($_.NetConnectionID)"; aygit = "$($_.Name)"; mac = "$($_.MACAddress)"; hiz = "$($_.Speed)"
+    acik = [bool]$c.IPEnabled; dhcp = [bool]$c.DHCPEnabled; sunucu = "$($c.DHCPServer)"; kira = $kira
+    ip = @($c.IPAddress | Where-Object { $_ }); maske = @($c.IPSubnet | Where-Object { $_ })
+    gecit = @($c.DefaultIPGateway | Where-Object { $_ }); dns = @($c.DNSServerSearchOrder | Where-Object { $_ })
+    metrik = [int]$c.IPConnectionMetric
+  }
+}
+$pc = Get-CimInstance Win32_ComputerSystem
+$grup = if ($pc.PartOfDomain) { "Etki alanı: $($pc.Domain)" } else { "Çalışma grubu: $($pc.Workgroup)" }
+ConvertTo-Json -Depth 4 -Compress @{ grup = $grup; kartlar = @($liste) }
+"""
 
 
-def network_text() -> str:
-    host = socket.gethostname()
-    address = "alınamadı"
-    try:
-        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        probe.settimeout(0.4)
-        probe.connect(("8.8.8.8", 80))
-        address = probe.getsockname()[0]
-        probe.close()
-    except OSError:
-        pass
-    return f"Bilgisayar: {host}\nYerel IP: {address}"
+def network_lines(data: dict, host: str) -> str:
+    grup = data["grup"]
+    lines = [f"Bilgisayar: {host}", grup]
+    cards = data["kartlar"]
+    # İnternete çıkan kart (ağ geçidi olan) önce gelir.
+    for card in sorted((c for c in cards if c["acik"]), key=lambda c: (not c["gecit"], c["metrik"])):
+        lines += ["", f"— {card['ad'] or card['aygit']} (bağlı) —"]
+        for address, mask in zip(card["ip"], card["maske"]):
+            if ":" in address:
+                lines.append(f"IPv6: {address} /{mask}")
+            else:
+                lines += [f"IP adresi: {address}", f"Alt ağ maskesi: {mask}"]
+        lines.append("IP türü: " + ("Dinamik (DHCP, otomatik)" if card["dhcp"] else "Statik (elle girilmiş)"))
+        speed = int(card["hiz"] or 0)
+        rows = [
+            ("Ağ geçidi", ", ".join(card["gecit"])),
+            ("DNS", ", ".join(dict.fromkeys(card["dns"]))),
+            ("MAC adresi", card["mac"]),
+            ("DHCP sunucusu", card["sunucu"] if card["dhcp"] else ""),
+            ("IP yenilenme", card["kira"] if card["dhcp"] else ""),
+            ("Hız", f"{speed / 1e6:.0f} Mbit/sn" if 0 < speed < 1e12 else ""),
+            ("Kart", card["aygit"]),
+        ]
+        lines += [f"{name}: {value}" for name, value in rows if value]
+    if not any(c["acik"] for c in cards):
+        lines += ["", "Şu an bağlı ağ yok."]
+    idle = [c for c in cards if not c["acik"] and c["mac"]]
+    if idle:
+        lines += ["", "— Bağlı olmayan kartlar —"]
+        lines += [f"{c['ad']}: {c['mac']}  ({c['aygit']})" for c in idle]
+    return "\n".join(lines)
+
+
+def network_info():
+    data = json.loads(run_ps(NETWORK, timeout=30))
+    return ok(text=network_lines(data, socket.gethostname()), title="Ağ bilgileri")
 
 
 def lock_workstation() -> None:

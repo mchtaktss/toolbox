@@ -14,6 +14,8 @@ Windows için sağ kenardan açılan sıvı cam araç çubuğu. Fareyi ekranın 
 - **Müzik:** çal/durdur, önceki/sonraki, ses, çalan parçanın adı
 - **Pencere:** hep üstte tutma, saydamlaştırma, yana yaslama
 - **Notlar:** kendiliğinden kaydedilen cam not paneli, zamanlayıcı ve hatırlatıcı ("yarın 09:30 toplantı")
+- **Araçlar:** RAM boşaltma, ağ bilgileri (IP, alt ağ maskesi, MAC, ağ geçidi, DNS, statik/dinamik), sürücü ayrıntıları ve en büyük dosyalar, şifre üretme
+- **Argus:** gelişmiş görev yöneticisi [Argus](https://github.com/Ray-lea/Argus) tek tıkla açılır; ayrı bir programdır, kurulu değilse winget ile kurmayı önerir
 - **Arama:** işlem, uygulama ve hesap (`1250*1,2`)
 - **Hızlı:** sık ve yakın zamanda kullandıkların kendiliğinden öne gelir
 
@@ -59,3 +61,9 @@ powershell -ExecutionPolicy Bypass -File kurulum\paketle.ps1
 - Yazı okuma, Windows'un kendi metin tanımasını kullanır; ilgili dil Windows'ta yüklü olmalı.
 - Hatırlatıcılar Toolbox açıkken çalışır; kapalıyken kaçanlar açılışta gösterilir.
 - Notlar, hatırlatıcılar ve ayarlar bilgisayarında, `%APPDATA%\Toolbox` klasöründe durur. "Çevir" ve "Google'da ara" metni tarayıcıda Google'a gönderir.
+
+## Lisans
+
+Toolbox, [GNU AGPL-3.0](LICENSE) ile lisanslanmıştır. Telif hakkı © 2026 mchtaktss. Kullanabilir, değiştirebilir ve aynı lisansla, kaynak kodunu da vererek dağıtabilirsin. Garanti verilmez.
+
+Kullanılan kütüphaneler ve lisansları: [UCUNCU-TARAF-LISANSLARI.md](UCUNCU-TARAF-LISANSLARI.md)

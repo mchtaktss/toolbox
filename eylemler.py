@@ -15,6 +15,8 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 import araclar
+import bellek
+import disk
 import islem
 import notlar
 import pencereler as pen
@@ -205,8 +207,9 @@ class Islemler:
                 E("uyanik", "Uyanık tut", "\uec32", "Bilgisayarın uyumasını engeller.", self.toggle_awake, "uyku engelle kahve caffeine", kal=True, acik=lambda: self.awake),
                 E("sifre", "Şifre üret", "\ue8d7", "Güçlü şifre üretip panoya koyar.", lambda: self._copy(araclar.password(), "18 karakterlik şifre panoda."), "parola"),
                 E("saat", "Tarih kopyala", "\ue823", "Tarih ve saati panoya alır.", lambda: self._copy(datetime.now().strftime("%d.%m.%Y %H:%M"), "Tarih ve saat panoda."), "saat"),
-                E("ip", "IP ve ad", "\ue968", "Bilgisayar adını ve yerel IP'yi gösterir.", lambda: self._text("Ağ", islem.network_text()), "ag"),
-                E("disk", "Disk durumu", "\ueda2", "Sürücülerdeki boş yeri gösterir.", lambda: self._text("Diskler", islem.disk_text()), "bos yer doluluk"),
+                E("ram", "RAM boşalt", "\ue9d9", "Belleği boşaltır, çok RAM kullanan programları gösterir.", self.memory, "bellek hizlandir temizle ram memory"),
+                E("ip", "Ağ bilgileri", "\ue968", "IP, maske, MAC, ağ geçidi, DNS ve statik/dinamik bilgisini gösterir.", lambda: self.work(islem.network_info), "ip ve ad mac adresi alt ag maskesi statik dinamik dhcp dns"),
+                E("disk", "Disk durumu", "\ueda2", "Sürücü ayrıntılarını ve en büyük dosyaları gösterir.", self.disks, "bos yer doluluk buyuk dosya boyut"),
                 ac("hesap", "Hesap mak.", "\ue8ef", "calc.exe", "Hesap makinesini açar.", "hesap makinesi"),
             ]),
             Bolum("Klasörler", "\ue8f1", "#FFD23F", [
@@ -226,6 +229,7 @@ class Islemler:
                 ac("u_gezgin", "Gezgin", "\uec50", "explorer.exe", "Dosya gezginini açar.", "explorer"),
                 ac("u_paint", "Paint", "\ue790", "mspaint.exe", "Paint'i açar.", "boya"),
                 ac("u_gorev", "Görev Yön.", "\ue9d9", "taskmgr.exe", "Görev Yöneticisi'ni açar.", "gorev yoneticisi task manager"),
+                E("u_argus", "Argus", "\ue9d9", "Gelişmiş görev yöneticisini açar, kurulu değilse kurar.", self.argus, "gorev yoneticisi surec performans sicaklik port task manager"),
                 ac("u_ayar", "Ayarlar", "\ue713", "ms-settings:", "Windows ayarlarını açar."),
                 ac("u_program", "Programlar", "\ue74c", "ms-settings:appsfeatures", "Yüklü uygulamaları açar.", "kaldir"),
                 ac("u_ps", "PowerShell", "\ue756", "powershell.exe", "PowerShell'i açar.", "terminal"),
@@ -617,6 +621,21 @@ class Islemler:
             self.reminder_panel = notlar.ReminderPanel(self.reminders)
         self.reminder_panel.show()
         self.reminder_panel.activateWindow()
+
+    def argus(self):
+        path = araclar.argus_path()
+        if path:
+            islem.launch(path)
+            return
+        sub = "Ücretsiz ve açık kaynak görev yöneticisi. Winget ile indirilip kurulur, Windows yönetici izni ister."
+        if pen.confirm("Argus kurulu değil, kurulsun mu?", sub, "Kur") and not araclar.argus_install():
+            webbrowser.open("https://github.com/Ray-lea/Argus/releases/latest")
+
+    def memory(self):
+        bellek.BellekPenceresi().exec()
+
+    def disks(self):
+        disk.DiskPenceresi().exec()
 
     def _empty(self):
         islem.empty_recycle()

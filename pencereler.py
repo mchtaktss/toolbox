@@ -202,7 +202,8 @@ def confirm(title, sub, yes="Evet") -> bool:
 
 
 def show_text(title, text):
-    d = GlassDialog(500, 340)
+    # Uzun metinde pencere büyür, ekrana sığmayanı kaydırılır.
+    d = GlassDialog(500, max(340, min(560, 130 + 19 * (text.count("\n") + 1))))
     d.heading(title)
     edit = QPlainTextEdit(text)
     edit.setReadOnly(True)

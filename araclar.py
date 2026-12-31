@@ -10,7 +10,9 @@ import operator
 import os
 import re
 import secrets
+import shutil
 import subprocess
+import winreg
 from ctypes import wintypes
 from pathlib import Path
 
@@ -111,6 +113,38 @@ def now_playing() -> str:
     title, _sep, artist = run_ps(SONG, timeout=15).strip().partition("\n")
     title = title if len(title) <= 40 else title[:39] + "…"
     return f"{title}\n{artist[:24]}".strip()
+
+
+def argus_path() -> str:
+    """Kurulu Argus'un yolu (github.com/Ray-lea/Argus); kurulu değilse boş."""
+    folders = [os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Argus")]
+    base = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, base) as root:
+                for index in range(winreg.QueryInfoKey(root)[0]):
+                    try:
+                        with winreg.OpenKey(root, winreg.EnumKey(root, index)) as key:
+                            if winreg.QueryValueEx(key, "DisplayName")[0] == "Argus":
+                                folders.append(winreg.QueryValueEx(key, "InstallLocation")[0].strip('"'))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    for folder in folders:
+        path = os.path.join(folder, "argus.exe")
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
+def argus_install() -> bool:
+    """Kurulumu kullanıcının gördüğü bir pencerede başlatır; winget yoksa False."""
+    if not shutil.which("winget"):
+        return False
+    command = "winget install --id Ray-lea.Argus --exact --source winget"
+    subprocess.Popen(["cmd", "/k", command], creationflags=subprocess.CREATE_NEW_CONSOLE)
+    return True
 
 
 def pdf_protect(paths, password: str):
